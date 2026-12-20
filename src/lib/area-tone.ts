@@ -6,13 +6,22 @@
  * as páginas dele, e não há um estilo novo a cada ecrã.
  */
 export type AreaTone =
-  "marca" | "pedagogica" | "financeiro" | "secretaria" | "rh" | "comunicacao" | "sistema";
+  | "marca"
+  | "pedagogica"
+  | "financeiro"
+  | "secretaria"
+  | "rh"
+  | "comunicacao"
+  | "relatorios"
+  | "sistema";
 
 /** Ordem importa: o prefixo mais específico primeiro (RH antes do Financeiro). */
 const RULES: Array<[prefix: string, tone: AreaTone]> = [
   ["/financeiro/rh", "rh"],
   ["/professor/presenca", "rh"],
   ["/relatorios/financeiros", "financeiro"],
+  // A escola toda: cores da marca, nome do grupo da barra lateral.
+  ["/relatorios/geral", "relatorios"],
   ["/relatorios/academicos", "pedagogica"],
   ["/financeiro", "financeiro"],
   ["/faturas", "financeiro"],
@@ -68,5 +77,6 @@ export const AREA_LABEL: Record<AreaTone, string> = {
   secretaria: "Secretaria",
   rh: "Recursos Humanos",
   comunicacao: "Gestão e Comunicação",
+  relatorios: "Relatórios",
   sistema: "Sistema",
 };

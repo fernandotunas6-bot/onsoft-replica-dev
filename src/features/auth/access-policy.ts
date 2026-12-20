@@ -29,10 +29,17 @@ export const GRANT_ELEVATABLE_ROLES: readonly ApplicationRole[] = [
  * aceita pelo cargo — RH e folha salarial (`requireHrReader`,
  * `requirePayrollAdmin`) e as configurações da escola (só Administrador).
  */
-const roleOnlyPrefixes = ["/financeiro/rh", "/configuracoes", "/website"] as const;
+const roleOnlyPrefixes = [
+  "/financeiro/rh",
+  "/configuracoes",
+  "/website",
+  // Relatório geral: junta todas as áreas; o servidor (`getGeneralReport`) também só
+  // aceita o Administrador.
+  "/relatorios/geral",
+] as const;
 
 export const accessModules = [
-  { key: "dashboard", label: "Dashboard", prefixes: ["/", "/portal"] },
+  { key: "dashboard", label: "Dashboard", prefixes: ["/", "/portal", "/relatorios/geral"] },
   {
     key: "pessoas",
     label: "Pessoas / Alunos / Alumni",
@@ -82,7 +89,7 @@ const accessRules: Array<{ prefixes: string[]; roles: ApplicationRole[] }> = [
     roles: ["Administrador", "Secretaria", "Tesouraria", "Professor", "Encarregado", "Aluno"],
   },
   { prefixes: ["/acessos", "/catracas"], roles: ["Administrador", "Secretaria"] },
-  { prefixes: ["/configuracoes", "/website"], roles: ["Administrador"] },
+  { prefixes: ["/configuracoes", "/website", "/relatorios/geral"], roles: ["Administrador"] },
   { prefixes: ["/tesouraria"], roles: ["Administrador", "Tesouraria"] },
   {
     prefixes: ["/faturas", "/relatorios/financeiros"],

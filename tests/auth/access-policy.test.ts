@@ -92,6 +92,25 @@ describe("access policy", () => {
     expect(canAccessPath("/configuracoes", "Administrador", { gestao: "Leitura" })).toBe(true);
   });
 
+  it("abre o relatório geral só ao Administrador, como o servidor", () => {
+    expect(canAccessPath("/relatorios/geral", "Administrador")).toBe(true);
+    for (const role of ["Secretaria", "Tesouraria", "Professor", "Encarregado", "Aluno"]) {
+      expect(canAccessPath("/relatorios/geral", role)).toBe(false);
+      // Junta todas as áreas: nenhuma permissão por módulo o abre a outro cargo.
+      expect(
+        canAccessPath("/relatorios/geral", role, {
+          dashboard: "Total",
+          financeiro: "Total",
+          pedagogica: "Total",
+          pessoas: "Total",
+        }),
+      ).toBe(false);
+    }
+    // Os relatórios de cada área continuam com as suas regras.
+    expect(canAccessPath("/relatorios/financeiros", "Tesouraria")).toBe(true);
+    expect(canAccessPath("/relatorios/academicos", "Professor")).toBe(true);
+  });
+
   it("never lets a grant widen access for students or guardians", () => {
     expect(canAccessPath("/faturas", "Aluno", { financeiro: "Total" })).toBe(false);
     // `/financeiro` deixa-os entrar para pagar; a conciliação é só da tesouraria.

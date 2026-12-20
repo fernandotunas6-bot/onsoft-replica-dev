@@ -1,11 +1,22 @@
+> **20/12/2026 — módulos organizados por área (fase 2 do Desktop, vale também na web):**
+> «Recursos Humanos» passou a área própria da barra lateral (saiu de Caixa e Pagamentos; o
+> breadcrumb diz «Recursos Humanos»), e a área do caminho é a do destino mais específico
+> (`mostSpecificArea`). Nova página **Relatório geral** (`/relatorios/geral`, só
+> Administrador, também no servidor): período (hoje, 7/30 dias, mês, ano lectivo, datas),
+> variação face ao período anterior, recebido por dia/mês e por método, e blocos Secretaria,
+> Académico, Financeiro e Comunicação. Cálculo em `src/features/reports/general-report.ts`,
+> leitura com o JWT do utilizador (RLS) em `server.ts`; a despesa de caixa fica de fora por
+> ser só do servidor. Sem SQL nem migrações. Ensaio visual: `scripts/qa/general-report.mjs`
+> (dados fictícios, `docs/qa/relatorio-geral-2026-12-20/`); falta ver com dados reais.
+
 > **20/12/2026 — SIGA Desktop 2.x em Electron (Windows e macOS):** app em `electron/`, com
 > os mesmos comandos nativos da 1.x (Tauri), cofre com PIN, base local SQLCipher e
 > instaladores por `release-electron.yml` (tags `v2.*`; a 1.x fica com `v1.*`). No SIGA web,
 > `isDesktopApp()`/`desktopInvoke()` de `src/lib/desktop-runtime.ts` servem as duas apps.
 > Detalhe, assinatura e passagem da 1.x: [ELECTRON_RUNTIME.md](../desktop/ELECTRON_RUNTIME.md).
-> Por fazer: organização dos módulos (fase 2) e offline integral com a base online (fase 3,
-> exige endpoints e migrações aprovadas). A ponte web só chega às escolas depois da
-> publicação, parada desde 22/11 (issue #446).
+> Por fazer: offline integral com a base online (fase 3, exige endpoints e migrações
+> aprovadas). A ponte web só chega às escolas depois da publicação, parada desde 22/11
+> (issue #446).
 
 > **22/11/2026 — PRs pendentes resolvidos (#118, #130, #206, #210):** decisão por PR, o que
 > entrou e o que ficou de fora em

@@ -12,6 +12,7 @@ export const SIGA_AUTHENTICATED_ROUTE_PREFIXES = [
   "/pedagogica",
   "/relatorios/academicos",
   "/relatorios/financeiros",
+  "/relatorios/geral",
   "/financeiro",
   "/faturas",
   "/documentos",

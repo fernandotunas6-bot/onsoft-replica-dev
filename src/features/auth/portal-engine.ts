@@ -482,6 +482,11 @@ export function getPortalNavigation(
       title: "Relatórios",
       items: [
         {
+          label: "Relatório geral",
+          icon: moduleIcons.generalReport,
+          to: "/relatorios/geral",
+        },
+        {
           label: "Relatórios Financeiros",
           icon: moduleIcons.financialReports,
           to: "/relatorios/financeiros",

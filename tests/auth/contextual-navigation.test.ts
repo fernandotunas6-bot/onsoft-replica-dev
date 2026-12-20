@@ -62,7 +62,11 @@ describe("contextual navigation", () => {
   });
   it("atribui uma única área a cada relatório e mantém todos os destinos", () => {
     const areas = getNavigationAreas(groups);
-    expect(areas.some((area) => area.title === "Relatórios")).toBe(false);
+    // Os relatórios de uma área vão para essa área; na de Relatórios fica só o
+    // relatório geral, que é da escola toda.
+    expect(areas.find((area) => area.title === "Relatórios")?.items.map((item) => item.to)).toEqual(
+      ["/relatorios/geral"],
+    );
     const destination = (item: { to?: string; search?: unknown }) =>
       JSON.stringify([item.to, item.search]);
     const before = groups
@@ -86,7 +90,17 @@ describe("contextual navigation", () => {
       getNavigationAreas(allowed)
         .find((group) => group.title === "Relatórios")
         ?.items.map((item) => item.to),
-    ).toEqual(["/relatorios/financeiros"]);
+    ).toEqual(["/relatorios/geral", "/relatorios/financeiros"]);
+  });
+
+  it("o relatório geral abre a área de Relatórios e só o Administrador o vê", () => {
+    expect(getNavigationContext(groups, "/relatorios/geral")?.title).toBe("Relatórios");
+    for (const role of ["Secretaria", "Tesouraria", "Professor", "Encarregado", "Aluno"] as const) {
+      const links = getPortalNavigation(role).flatMap((group) =>
+        group.items.flatMap((item) => (item.children ?? [item]).map((link) => link.to)),
+      );
+      expect(links).not.toContain("/relatorios/geral");
+    }
   });
   it.each(["Aluno", "Encarregado", "Professor"])(
     "organiza as áreas do %s sem perder destinos ou parâmetros",

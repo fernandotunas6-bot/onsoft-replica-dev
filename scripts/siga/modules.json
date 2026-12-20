@@ -26,22 +26,26 @@
       "id": "dashboard",
       "skill": "siga-dashboard",
       "label": "Dashboard",
-      "routes": ["src/routes/index.tsx"],
+      "routes": ["src/routes/index.tsx", "src/routes/relatorios.geral.tsx"],
       "feature": [
         "src/features/dashboard/server.ts",
         "src/features/dashboard/alerts.ts",
         "src/features/academic/TeacherWorkspacePanel.tsx",
         "src/features/spotlight/catalog.ts",
         "src/features/spotlight/schemas.ts",
-        "src/features/spotlight/server.ts"
+        "src/features/spotlight/server.ts",
+        "src/features/reports/general-report.ts",
+        "src/features/reports/server.ts"
       ],
       "tests": [
         "tests/dashboard/alerts.test.ts",
         "tests/dashboard/realtime-contract.test.ts",
-        "tests/spotlight/catalog.test.ts"
+        "tests/spotlight/catalog.test.ts",
+        "tests/reports/general-report.test.ts"
       ],
       "accessKey": "dashboard",
-      "navPath": "/portal"
+      "navPath": "/portal",
+      "secondaryNavPaths": ["/relatorios/geral"]
     },
     {
       "id": "alunos",

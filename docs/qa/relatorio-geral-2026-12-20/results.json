@@ -1,0 +1,30 @@
+[
+  {
+    "name": "1440",
+    "width": 1440,
+    "dark": false,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "name": "1440-escuro",
+    "width": 1440,
+    "dark": true,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "name": "1024",
+    "width": 1024,
+    "dark": false,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "name": "390",
+    "width": 390,
+    "dark": false,
+    "overflow": false,
+    "errors": []
+  }
+]

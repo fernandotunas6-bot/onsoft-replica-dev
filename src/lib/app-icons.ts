@@ -21,6 +21,7 @@ import {
   CalendarDays,
   CalendarX,
   ChartColumn,
+  ChartNoAxesCombined,
   CircleAlert,
   CircleCheck,
   CircleX,
@@ -91,6 +92,8 @@ export const moduleIcons = {
   classes: BookOpen,
   grades: ClipboardCheck,
   academicReports: ChartColumn,
+  /** Relatório geral: a escola toda num período. */
+  generalReport: ChartNoAxesCombined,
   attendance: CalendarCheck,
   staffAbsences: CalendarX,
   qrPresence: QrCode,

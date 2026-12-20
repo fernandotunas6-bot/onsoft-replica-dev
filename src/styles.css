@@ -854,7 +854,8 @@ h6,
   --tone-ink-c: oklch(0.84 calc(0.1 * var(--c, 1)) var(--h-c, 228));
 }
 
-[data-tone="marca"] {
+[data-tone="marca"],
+[data-tone="relatorios"] {
   --h-a: 258;
   --h-b: 292;
   --h-c: 228;

@@ -76,6 +76,7 @@ import { Route as ProfessorPresencaRouteImport } from './routes/professor.presen
 import { Route as ProfessoresTeacherIdRouteImport } from './routes/professores/$teacherId'
 import { Route as RelatoriosAcademicosRouteImport } from './routes/relatorios.academicos'
 import { Route as RelatoriosFinanceirosRouteImport } from './routes/relatorios.financeiros'
+import { Route as RelatoriosGeralRouteImport } from './routes/relatorios.geral'
 import { Route as WebsiteEditorRouteImport } from './routes/website_.editor'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AlumniAlumniIdPortfolioRouteImport } from './routes/alumni_.$alumniId_.portfolio'
@@ -503,6 +504,11 @@ const RelatoriosAcademicosRoute = RelatoriosAcademicosRouteImport.update({
 const RelatoriosFinanceirosRoute = RelatoriosFinanceirosRouteImport.update({
   id: '/relatorios/financeiros',
   path: '/relatorios/financeiros',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RelatoriosGeralRoute = RelatoriosGeralRouteImport.update({
+  id: '/relatorios/geral',
+  path: '/relatorios/geral',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WebsiteEditorRoute = WebsiteEditorRouteImport.update({
@@ -1039,6 +1045,7 @@ export interface FileRoutesByFullPath {
   '/professores/$teacherId': typeof ProfessoresTeacherIdRoute
   '/relatorios/academicos': typeof RelatoriosAcademicosRoute
   '/relatorios/financeiros': typeof RelatoriosFinanceirosRoute
+  '/relatorios/geral': typeof RelatoriosGeralRoute
   '/website/editor': typeof WebsiteEditorRoute
   '/alunos/': typeof AlunosIndexRoute
   '/pessoas/': typeof PessoasIndexRoute
@@ -1196,6 +1203,7 @@ export interface FileRoutesByTo {
   '/professores/$teacherId': typeof ProfessoresTeacherIdRoute
   '/relatorios/academicos': typeof RelatoriosAcademicosRoute
   '/relatorios/financeiros': typeof RelatoriosFinanceirosRoute
+  '/relatorios/geral': typeof RelatoriosGeralRoute
   '/website/editor': typeof WebsiteEditorRoute
   '/alunos': typeof AlunosIndexRoute
   '/pessoas': typeof PessoasIndexRoute
@@ -1354,6 +1362,7 @@ export interface FileRoutesById {
   '/professores/$teacherId': typeof ProfessoresTeacherIdRoute
   '/relatorios/academicos': typeof RelatoriosAcademicosRoute
   '/relatorios/financeiros': typeof RelatoriosFinanceirosRoute
+  '/relatorios/geral': typeof RelatoriosGeralRoute
   '/website_/editor': typeof WebsiteEditorRoute
   '/alunos/': typeof AlunosIndexRoute
   '/pessoas/': typeof PessoasIndexRoute
@@ -1513,6 +1522,7 @@ export interface FileRouteTypes {
     | '/professores/$teacherId'
     | '/relatorios/academicos'
     | '/relatorios/financeiros'
+    | '/relatorios/geral'
     | '/website/editor'
     | '/alunos/'
     | '/pessoas/'
@@ -1670,6 +1680,7 @@ export interface FileRouteTypes {
     | '/professores/$teacherId'
     | '/relatorios/academicos'
     | '/relatorios/financeiros'
+    | '/relatorios/geral'
     | '/website/editor'
     | '/alunos'
     | '/pessoas'
@@ -1827,6 +1838,7 @@ export interface FileRouteTypes {
     | '/professores/$teacherId'
     | '/relatorios/academicos'
     | '/relatorios/financeiros'
+    | '/relatorios/geral'
     | '/website_/editor'
     | '/alunos/'
     | '/pessoas/'
@@ -1984,6 +1996,7 @@ export interface RootRouteChildren {
   ProfessoresTeacherIdRoute: typeof ProfessoresTeacherIdRoute
   RelatoriosAcademicosRoute: typeof RelatoriosAcademicosRoute
   RelatoriosFinanceirosRoute: typeof RelatoriosFinanceirosRoute
+  RelatoriosGeralRoute: typeof RelatoriosGeralRoute
   WebsiteEditorRoute: typeof WebsiteEditorRoute
   AlunosIndexRoute: typeof AlunosIndexRoute
   PessoasIndexRoute: typeof PessoasIndexRoute
@@ -2528,6 +2541,13 @@ declare module '@tanstack/react-router' {
       path: '/relatorios/financeiros'
       fullPath: '/relatorios/financeiros'
       preLoaderRoute: typeof RelatoriosFinanceirosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/relatorios/geral': {
+      id: '/relatorios/geral'
+      path: '/relatorios/geral'
+      fullPath: '/relatorios/geral'
+      preLoaderRoute: typeof RelatoriosGeralRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/website_/editor': {
@@ -3323,6 +3343,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProfessoresTeacherIdRoute: ProfessoresTeacherIdRoute,
   RelatoriosAcademicosRoute: RelatoriosAcademicosRoute,
   RelatoriosFinanceirosRoute: RelatoriosFinanceirosRoute,
+  RelatoriosGeralRoute: RelatoriosGeralRoute,
   WebsiteEditorRoute: WebsiteEditorRoute,
   AlunosIndexRoute: AlunosIndexRoute,
   PessoasIndexRoute: PessoasIndexRoute,

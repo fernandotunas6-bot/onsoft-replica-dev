@@ -189,6 +189,7 @@ export function labelForPath(pathname: string): string {
     "/catracas": "Catracas",
     "/relatorios/financeiros": "Relatórios Financeiros",
     "/relatorios/academicos": "Relatórios Académicos",
+    "/relatorios/geral": "Relatório geral",
   };
   if (map[pathname]) return map[pathname]!;
   const parts = pathname.split("/").filter(Boolean);
