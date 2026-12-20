@@ -66,7 +66,7 @@ export const AREA_LABEL: Record<AreaTone, string> = {
   pedagogica: "Académico",
   financeiro: "Financeiro",
   secretaria: "Secretaria",
-  rh: "Finanças · RH",
+  rh: "Recursos Humanos",
   comunicacao: "Gestão e Comunicação",
   sistema: "Sistema",
 };

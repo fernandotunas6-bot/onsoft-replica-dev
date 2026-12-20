@@ -58,14 +58,25 @@ export function getNavigationContext(
     }
     return { title: match.item.label, items: match.item.children ?? [match.item] };
   }
-  const area = getNavigationAreas(groups).find((group) =>
-    group.items.some((item) => item.to === pathname || pathname.startsWith(`${item.to}/`)),
-  );
+  // A área do destino mais específico: /financeiro/rh/folha é dos Recursos
+  // Humanos, embora /financeiro (Movimentos de Caixa) também seja seu prefixo.
+  const area = mostSpecificArea(getNavigationAreas(groups), pathname);
   if (area && area.title !== "Sistema") return area;
   if (match.item.children) {
     return { title: match.item.label, items: match.item.children };
   }
   return { title: match.item.label, items: [match.item] };
+}
+
+function mostSpecificArea(areas: NavigationArea[], pathname: string): NavigationArea | undefined {
+  let best: { area: NavigationArea; length: number } | undefined;
+  for (const area of areas) {
+    for (const item of area.items) {
+      if (!item.to || (item.to !== pathname && !pathname.startsWith(`${item.to}/`))) continue;
+      if (!best || item.to.length > best.length) best = { area, length: item.to.length };
+    }
+  }
+  return best?.area;
 }
 
 /** Uma área geral abre apenas os seus destinos, mantendo a ordem do catálogo. */

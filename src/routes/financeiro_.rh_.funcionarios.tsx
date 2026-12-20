@@ -155,7 +155,7 @@ function EmployeesPage() {
     <AppShell>
       <div className="space-y-6">
         <PageHeader
-          group="Finanças · RH"
+          group="Recursos Humanos"
           title="Funcionários"
           icon={moduleIcons.hr}
           actions={account.role === "Administrador" ? <AssignStaffPositionDialog /> : undefined}

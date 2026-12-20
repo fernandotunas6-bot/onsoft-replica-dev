@@ -59,7 +59,7 @@ function AttendanceAssurancePage() {
     <AppShell>
       <div className="space-y-6">
         <PageHeader
-          group="Finanças · RH"
+          group="Recursos Humanos"
           title="Validação avançada de presença"
           description="Configure o motor multifator que cruza QR, identidade, horário, geofence e sinais de integridade para decidir entre aprovação automática, revisão ou rejeição."
           actions={

@@ -28,8 +28,8 @@ const SUBAREAS: Partial<Record<AreaTone, readonly string[]>> = {
  * Excepções por página, com razão.
  *
  * `/professor/presenca` toma o tom de RH por partilhar o modelo de assiduidade,
- * mas é um ecrã do professor: mudar-lhe o breadcrumb para «Finanças · RH» era
- * dizer ao docente que está no financeiro da escola.
+ * mas é um ecrã do professor: mudar-lhe o breadcrumb para «Recursos Humanos» era
+ * dizer ao docente que está na gestão do pessoal da escola.
  */
 const EXCEPCOES = new Set(["/professor/presenca"]);
 

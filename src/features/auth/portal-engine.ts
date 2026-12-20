@@ -443,6 +443,20 @@ export function getPortalNavigation(
               icon: moduleIcons.reconciliation,
               to: "/financeiro/conciliacao",
             },
+          ],
+        },
+      ],
+    },
+    // Pessoal da escola numa área própria, separada do dinheiro dos alunos. Os
+    // endereços continuam em /financeiro/rh (permissões e servidor iguais) e a
+    // área só aparece onde a escola tem o módulo RH ligado (`module-availability`).
+    {
+      title: "Recursos Humanos",
+      items: [
+        {
+          label: "Pessoal e Folha",
+          icon: moduleIcons.hr,
+          children: [
             { label: "RH e Folha Salarial", icon: moduleIcons.hr, to: "/financeiro/rh" },
             { label: "Processar Folha", icon: moduleIcons.hr, to: "/financeiro/rh/folha" },
             {

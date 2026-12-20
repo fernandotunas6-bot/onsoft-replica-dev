@@ -114,7 +114,7 @@ function EmployeePage() {
     <AppShell>
       <div className="space-y-6">
         <PageHeader
-          group="Finanças · RH"
+          group="Recursos Humanos"
           title={employee?.personName ?? "Funcionário"}
           icon={moduleIcons.hr}
           description="O vínculo laboral, os contratos, as faltas e os recibos de vencimento."

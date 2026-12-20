@@ -221,7 +221,7 @@ function PayrollPaymentsPage() {
     <AppShell>
       <div className="space-y-6">
         <PageHeader
-          group="Finanças · RH"
+          group="Recursos Humanos"
           title="Ordens de Pagamento Salarial"
           description="Transforme apenas folhas aprovadas em ordens salariais. Resolva beneficiários, aplique controlo duplo e confirme a execução antes de lançar qualquer saída no caixa."
           actions={

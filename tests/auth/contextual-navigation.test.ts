@@ -5,6 +5,7 @@ import {
   isContextDestinationActive,
 } from "@/features/auth/contextual-navigation";
 import { getPortalNavigation, type NavItem } from "@/features/auth/portal-engine";
+import { resolveEnabledModules } from "@/features/auth/module-availability";
 
 describe("contextual navigation", () => {
   const groups = getPortalNavigation("Administrador");
@@ -142,6 +143,44 @@ describe("contextual navigation", () => {
     expect(
       isContextDestinationActive({ to: "/pedagogica" }, groups, "/pedagogica/catalogo", {}),
     ).toBe(false);
+  });
+
+  it("com o RH ligado, o pessoal tem área própria e o Financeiro fica só com o dinheiro", () => {
+    const withHr = getPortalNavigation("Administrador", {}, null, {
+      enabledModules: resolveEnabledModules({ rh: true }),
+    });
+    const hr = getNavigationContext(withHr, "/financeiro/rh/folha");
+    expect(hr?.title).toBe("Recursos Humanos");
+    expect(hr?.items.map((item) => item.to)).toEqual([
+      "/financeiro/rh",
+      "/financeiro/rh/folha",
+      "/financeiro/rh/pagamentos",
+      "/financeiro/rh/faltas",
+      "/financeiro/rh/presenca",
+    ]);
+    expect(getNavigationContext(withHr, "/financeiro/rh")?.title).toBe("Recursos Humanos");
+    const finance = getNavigationContext(withHr, "/financeiro");
+    expect(finance?.title).toBe("Financeiro");
+    expect(finance?.items.some((item) => item.to?.startsWith("/financeiro/rh"))).toBe(false);
+    expect(getNavigationContext(withHr, "/financeiro/conciliacao")?.title).toBe("Financeiro");
+    expect(
+      isContextDestinationActive(
+        { to: "/financeiro/rh/folha" },
+        withHr,
+        "/financeiro/rh/folha",
+        {},
+      ),
+    ).toBe(true);
+    expect(
+      isContextDestinationActive({ to: "/financeiro" }, withHr, "/financeiro/rh/folha", {}),
+    ).toBe(false);
+  });
+
+  it("sem o RH ligado não aparece a área de Recursos Humanos", () => {
+    expect(groups.some((group) => group.title === "Recursos Humanos")).toBe(false);
+    expect(getNavigationAreas(groups).some((area) => area.title === "Recursos Humanos")).toBe(
+      false,
+    );
   });
 
   it("acende o pai quando o módulo adormecido já não tem entrada própria", () => {

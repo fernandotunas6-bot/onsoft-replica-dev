@@ -106,7 +106,7 @@ function SalaryOperationsPage() {
     <AppShell>
       <div className="space-y-6">
         <PageHeader
-          group="Finanças · RH"
+          group="Recursos Humanos"
           title="Alterações salariais"
           description="Pedidos, revisão independente e aplicação auditada. O histórico não altera folhas já aprovadas."
           actions={

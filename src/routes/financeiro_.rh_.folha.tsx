@@ -133,7 +133,7 @@ function PayrollOperationsPage() {
     <AppShell>
       <div className="space-y-6">
         <PageHeader
-          group="Finanças · RH"
+          group="Recursos Humanos"
           title="Processamento da Folha Salarial"
           description="Crie a competência, calcule mensalistas, horistas, hora/aula e híbridos, reveja os valores e aprove apenas quando a folha estiver consistente."
           actions={
