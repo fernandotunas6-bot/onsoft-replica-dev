@@ -1,16 +1,16 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { desktopInvoke as invoke, isDesktopApp } from "@/lib/desktop-runtime";
 
 /**
  * Definições guardadas nesta máquina (IPs de catracas e impressoras, preferências do
- * posto). Na app desktop, a fonte é o ficheiro nativo da app (plugin Store, comandos
- * `portal_store_*`), que sobrevive a limpezas do WebView; o localStorage fica como
- * cópia para leituras síncronas (ex.: `loadDesktopHardwarePrefs`). No navegador, só
+ * posto). Na app desktop, a fonte é o ficheiro nativo da app (comandos `portal_store_*`),
+ * que sobrevive a limpezas do WebView; o localStorage fica como cópia para leituras
+ * síncronas (ex.: `loadDesktopHardwarePrefs`). No navegador, só
  * localStorage.
  *
  * Chaves: letras, números e `-_.:`, até 128 caracteres. Valores JSON até 64 KiB.
  */
 export async function loadNativeSetting<T>(key: string): Promise<T | null> {
-  if (!isTauri()) return readLocal<T>(key);
+  if (!isDesktopApp()) return readLocal<T>(key);
   const stored = await invoke<T | null>("portal_store_get", { key });
   if (stored !== null) {
     writeLocal(key, stored);
@@ -23,12 +23,12 @@ export async function loadNativeSetting<T>(key: string): Promise<T | null> {
 }
 
 export async function saveNativeSetting<T>(key: string, value: T): Promise<void> {
-  if (isTauri()) await invoke("portal_store_set", { key, value });
+  if (isDesktopApp()) await invoke("portal_store_set", { key, value });
   writeLocal(key, value);
 }
 
 export async function deleteNativeSetting(key: string): Promise<void> {
-  if (isTauri()) await invoke("portal_store_delete", { key });
+  if (isDesktopApp()) await invoke("portal_store_delete", { key });
   try {
     window.localStorage.removeItem(key);
   } catch {

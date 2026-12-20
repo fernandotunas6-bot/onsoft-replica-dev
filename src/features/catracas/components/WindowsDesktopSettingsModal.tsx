@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
-  isTauriDesktop,
+  isDesktopApp,
   triggerTurnstileRelay,
   printThermalReceiptNative,
   discoverLocalHardwareDevices,
@@ -240,14 +240,14 @@ export function WindowsDesktopSettingsModal({
               <div>
                 <p className="font-bold text-foreground">Ambiente de Execução</p>
                 <p className="text-[11px] text-muted-foreground">
-                  {isTauriDesktop()
-                    ? "Tauri 2 Rust Nativo (Máxima Velocidade)"
+                  {isDesktopApp()
+                    ? "App SIGA Desktop (comandos nativos)"
                     : "Modo Web com Daemon Python HTTP"}
                 </p>
               </div>
             </div>
             <span className="font-mono text-[11px] bg-primary/10 text-primary px-2 py-1 rounded font-bold">
-              {isTauriDesktop() ? "RUST NATIVE" : "WEB HTTP"}
+              {isDesktopApp() ? "NATIVO" : "WEB HTTP"}
             </span>
           </div>
 

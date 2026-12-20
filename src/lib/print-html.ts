@@ -1,11 +1,12 @@
-import { isTauriDesktop } from "@/lib/desktop-utils";
+import { isTauriRuntime } from "@/lib/desktop-runtime";
 
 /** Imprime o documento HTML oficial diretamente através de um iframe oculto no DOM, sem abrir abas about:blank. */
 export function printOfficialHtml(html: string) {
-  // App desktop no macOS: o WKWebView não imprime a partir de um iframe. O Rust abre
+  // App Tauri no macOS: o WKWebView não imprime a partir de um iframe. O Rust abre
   // uma janela de pré-visualização servida com `script-src 'none'` (os modelos são
-  // editáveis pela escola) e mostra o diálogo de impressão nativo.
-  if (isTauriDesktop() && /Mac/i.test(navigator.userAgent)) {
+  // editáveis pela escola) e mostra o diálogo de impressão nativo. A app Electron
+  // (Chromium) imprime pelo iframe, como o navegador.
+  if (isTauriRuntime() && /Mac/i.test(navigator.userAgent)) {
     void import("@tauri-apps/api/core")
       .then(({ invoke }) => invoke("print_html", { html }))
       .catch((error) => console.warn("[desktop] impressão falhou", error));

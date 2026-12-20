@@ -48,7 +48,7 @@ class TestHttpSecurity(unittest.TestCase):
         self.assertEqual(self.request("OPTIONS", headers={"Origin": "null"})[0], 403)
 
     def test_native_origin_and_actual_development_port_work(self):
-        for origin in ["tauri://localhost", "http://localhost:3006"]:
+        for origin in ["tauri://localhost", "app://siga-desktop", "http://localhost:3006"]:
             status, _, headers = self.request(headers={"Origin": origin})
             self.assertEqual(status, 200)
             self.assertEqual(headers["Access-Control-Allow-Origin"], origin)

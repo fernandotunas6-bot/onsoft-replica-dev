@@ -2,7 +2,8 @@ import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { toast } from "@/lib/toast";
-import { isTauriDesktop, openExternalLink } from "@/lib/desktop-utils";
+import { isDesktopApp, openExternalLink } from "@/lib/desktop-utils";
+import { desktopInvoke, isElectronDesktop, isTauriRuntime } from "@/lib/desktop-runtime";
 import { installDesktopDownloads } from "@/lib/desktop-downloads";
 import { isExternalUrl, nextZoom, shortcutAction, storedZoom } from "@/lib/desktop-shortcuts";
 import { checkNativeUpdate, installNativeUpdateWhenSafe } from "@/lib/native-updater";
@@ -12,14 +13,15 @@ import { startDesktopOffline } from "@/lib/offline/desktop-offline";
 const ZOOM_KEY = "siga:desktop-zoom";
 
 /**
- * Comportamentos da app desktop (Tauri). Só actua dentro da app; no browser não faz
- * nada.
+ * Comportamentos da app desktop (Electron 2.x ou Tauri 1.x). Só actua dentro da app;
+ * no browser não faz nada.
  *  - Links para fora do portal (target=_blank, window.open, mailto:, tel:) abrem no
  *    browser do sistema: o webview não abre separadores e esses cliques ficavam sem
  *    resposta.
- *  - Exportações (`<a download>`) abrem o diálogo nativo "Guardar como" (desktop-downloads).
- *  - macOS: `window.print()` passa pelo comando Rust `print_page` (o do WKWebView não
- *    faz nada). Windows e Linux imprimem com o do próprio webview.
+ *  - Tauri: exportações (`<a download>`) abrem o diálogo nativo "Guardar como"
+ *    (desktop-downloads) e, no macOS, `window.print()` passa pelo comando Rust
+ *    `print_page` (o do WKWebView não faz nada). No Electron o Chromium faz as duas
+ *    coisas sozinho; o processo principal mostra o "Guardar como".
  *  - Atalhos: F5/Ctrl+R recarregar, Alt+←/→ histórico, Ctrl/Cmd+P imprimir,
  *    Ctrl + / − / 0 zoom (lembrado).
  *    Recarregar com gravações à espera de rede pede confirmação (perdiam-se).
@@ -34,9 +36,9 @@ export function DesktopIntegration() {
   useEffect(() => startDesktopOffline(queryClient, router as never), [queryClient, router]);
 
   useEffect(() => {
-    if (!isTauriDesktop()) return;
+    if (!isDesktopApp()) return;
 
-    const uninstallDownloads = installDesktopDownloads();
+    const uninstallDownloads = isTauriRuntime() ? installDesktopDownloads() : () => undefined;
 
     const openOutside = (href: string) => {
       void openExternalLink(href).catch((error) =>
@@ -65,7 +67,7 @@ export function DesktopIntegration() {
     }) as typeof window.open;
 
     const originalPrint = window.print.bind(window);
-    if (/Mac/i.test(navigator.userAgent)) {
+    if (isTauriRuntime() && /Mac/i.test(navigator.userAgent)) {
       window.print = () => {
         void import("@tauri-apps/api/core")
           .then(({ invoke }) => invoke("print_page"))
@@ -87,8 +89,12 @@ export function DesktopIntegration() {
         // O zoom aplica-se na mesma; só não fica lembrado.
       }
       try {
-        const { getCurrentWebview } = await import("@tauri-apps/api/webview");
-        await getCurrentWebview().setZoom(value);
+        if (isElectronDesktop()) {
+          await desktopInvoke("set_zoom", { value });
+        } else {
+          const { getCurrentWebview } = await import("@tauri-apps/api/webview");
+          await getCurrentWebview().setZoom(value);
+        }
       } catch (error) {
         console.warn("[desktop] zoom indisponível", error);
       }

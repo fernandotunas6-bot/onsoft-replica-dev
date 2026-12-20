@@ -1,0 +1,37 @@
+name: SIGA Plus Electron — verificação
+
+# Tipos, testes e compilação da app Electron em cada PR que lhe toque.
+# Os instaladores só se geram no release-electron.yml (tags v2.*).
+on:
+  pull_request:
+    paths:
+      - "electron/**"
+      - "desktop/local-db/**"
+      - "src/lib/desktop-runtime.ts"
+      - ".github/workflows/electron-ci.yml"
+      - ".github/workflows/release-electron.yml"
+  push:
+    branches: [main]
+    paths:
+      - "electron/**"
+      - "desktop/local-db/**"
+      - "src/lib/desktop-runtime.ts"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix electron
+      - run: npm --prefix electron run typecheck
+      - run: npm --prefix electron test
+      - run: npm --prefix electron run build
+      # Configuração dos instaladores válida (pasta, sem gerar instalador).
+      - run: npx electron-builder --linux --dir --publish never
+        working-directory: electron

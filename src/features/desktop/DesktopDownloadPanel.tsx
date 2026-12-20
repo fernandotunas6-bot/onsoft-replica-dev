@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Download, Monitor } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconChip } from "@/components/ui/icon-chip";
-import { isTauriDesktop } from "@/lib/desktop-utils";
+import { isDesktopApp } from "@/lib/desktop-utils";
 import {
   DESKTOP_ASSETS,
   DESKTOP_CHECKSUMS_FILE,
@@ -46,7 +46,7 @@ export function DesktopDownloadPanel() {
   useEffect(() => {
     setOs(detectDesktopOs(navigator.userAgent, navigator.platform ?? ""));
     setDetected(true);
-    setInsideApp(isTauriDesktop());
+    setInsideApp(isDesktopApp());
   }, []);
 
   const release = useQuery({

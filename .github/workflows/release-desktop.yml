@@ -1,9 +1,10 @@
 name: Release Desktop App (Tauri)
 
+# Só a SIGA Desktop 1.x (Tauri). A 2.x é a app Electron: release-electron.yml (tags v2.*).
 on:
   push:
     tags:
-      - "v*"
+      - "v1.*"
   # Alternativa a enviar a tag: Actions → Release Desktop App → Run workflow, no main,
   # com a versão da app. O primeiro job cria a tag v<versão> no commit do main.
   workflow_dispatch:

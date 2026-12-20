@@ -13,7 +13,7 @@ import {
   messageNotice,
   notifyInBackground,
 } from "@/lib/desktop-notifications";
-import { isTauriDesktop } from "@/lib/desktop-utils";
+import { isDesktopApp } from "@/lib/desktop-utils";
 
 type Row = Record<string, unknown>;
 
@@ -34,7 +34,7 @@ export function DesktopNotifications() {
   const rolesKey = account.roles.join("|");
 
   useEffect(() => {
-    if (!isTauriDesktop() || !userId || !schoolId) return;
+    if (!isDesktopApp() || !userId || !schoolId) return;
     const roles = rolesKey.split("|");
     const announced = new Set<string>();
 

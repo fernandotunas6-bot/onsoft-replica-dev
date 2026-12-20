@@ -1,4 +1,4 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { desktopInvoke as invoke, isDesktopApp } from "@/lib/desktop-runtime";
 
 export interface NativeSecretStore {
   getItem(key: string): Promise<string | null>;
@@ -9,9 +9,10 @@ export interface NativeSecretStore {
 }
 
 /**
- * Abre o cofre nativo do SIGA (Stronghold, cifrado com a palavra-passe indicada).
+ * Abre o cofre nativo do SIGA, cifrado com a palavra-passe indicada (Electron: AES-256-GCM
+ * com chave scrypt e protecção do sistema; Tauri: Stronghold).
  *
- * O portal é remoto e não recebe o plugin Stronghold (aceita caminhos livres): os
+ * O portal é remoto e não recebe acesso a ficheiros nem o plugin Stronghold: os
  * comandos `portal_vault_*` gravam sempre no mesmo ficheiro da pasta de dados da app.
  * A primeira abertura cria o cofre com esta palavra-passe; as seguintes exigem a mesma.
  * Cada gravação cifra o ficheiro de novo (cerca de 1 s): guardar só o que precisa.
@@ -20,12 +21,12 @@ export interface NativeSecretStore {
  * localStorage. Mínimo de 6 caracteres; 5 PIN errados seguidos bloqueiam 1 minuto.
  */
 export async function createNativeStrongholdStore(password: string): Promise<NativeSecretStore> {
-  if (!isTauri()) {
-    throw new Error("Stronghold só está disponível no runtime nativo do SIGA.");
+  if (!isDesktopApp()) {
+    throw new Error("O cofre só está disponível na app SIGA Desktop.");
   }
 
   if (!password.trim()) {
-    throw new Error("É necessária uma palavra-passe não vazia para abrir o Stronghold.");
+    throw new Error("É necessária uma palavra-passe não vazia para abrir o cofre.");
   }
 
   await invoke("portal_vault_unlock", { password });

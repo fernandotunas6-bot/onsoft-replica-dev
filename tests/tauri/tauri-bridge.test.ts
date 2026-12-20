@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
-import { isTauriDesktop, getNativeSystemInfo } from "@/lib/tauri-bridge";
+import { isDesktopApp, getNativeSystemInfo } from "@/lib/tauri-bridge";
 import {
-  isTauriDesktop as isTauriDesktopUtil,
+  isDesktopApp as isDesktopAppUtil,
   getSystemInfo,
   pulseTurnstileRelay,
   printThermalReceiptNative,
@@ -13,7 +13,7 @@ import { checkNativeUpdate, installNativeUpdate } from "@/lib/native-updater";
 
 describe("Tauri 2 Desktop Bridge", () => {
   it("detects browser environment fallback gracefully when not in Tauri window", () => {
-    expect(isTauriDesktop()).toBe(false);
+    expect(isDesktopApp()).toBe(false);
   });
 
   it("returns fallback system info in web browser context", async () => {
@@ -25,7 +25,7 @@ describe("Tauri 2 Desktop Bridge", () => {
 
 describe("Desktop Utils & Native Hardware Fallbacks", () => {
   it("detects desktop runtime gracefully", () => {
-    expect(isTauriDesktopUtil()).toBe(false);
+    expect(isDesktopAppUtil()).toBe(false);
   });
 
   it("returns system info in web fallback mode", async () => {
@@ -84,7 +84,7 @@ describe("Desktop Utils & Native Hardware Fallbacks", () => {
 describe("Native Stronghold & Updater Guards", () => {
   it("prevents opening stronghold outside native desktop", async () => {
     await expect(createNativeStrongholdStore("super-secret")).rejects.toThrow(
-      "Stronghold só está disponível no runtime nativo do SIGA",
+      "O cofre só está disponível na app SIGA Desktop",
     );
   });
 

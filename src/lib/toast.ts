@@ -1,7 +1,7 @@
 import { toast as sonnerToast, type ExternalToast } from "sonner";
 import { formatMutationError } from "@/lib/format-error";
 import { isTechnicalMessage } from "@/lib/public-error";
-import { isTauriDesktop, notifyNative } from "@/lib/desktop-utils";
+import { isDesktopApp, notifyNative } from "@/lib/desktop-utils";
 import { openSettingsPanel, requestSettingsOpen } from "@/lib/settings-deep-link";
 import {
   guidanceActionPath,
@@ -126,7 +126,7 @@ export function describeError(message: string): GuidedError {
 }
 
 function notifyDesktopInBackground(title: string, body?: string) {
-  if (typeof document === "undefined" || !document.hidden || !isTauriDesktop()) return;
+  if (typeof document === "undefined" || !document.hidden || !isDesktopApp()) return;
   void notifyNative(title, body);
 }
 

@@ -34,6 +34,8 @@ ALLOWED_ORIGINS = (
     "http://127.0.0.1:3006",
     "tauri://localhost",
     "http://tauri.localhost",
+    # App Electron (SIGA Plus 2.x): o processo principal envia esta origem fixa.
+    "app://siga-desktop",
 )
 
 

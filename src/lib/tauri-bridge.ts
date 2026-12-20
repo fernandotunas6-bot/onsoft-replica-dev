@@ -1,15 +1,18 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { desktopInvoke, isDesktopApp } from "@/lib/desktop-runtime";
 
 const PYTHON_BRIDGE_BASE = "http://127.0.0.1:8088";
 
 /** O WebView HTTPS usa IPC; só o navegador de desenvolvimento faz HTTP directo. */
 async function requestHardwareBridge(path: string, options: RequestInit): Promise<Response> {
-  if (isTauriDesktop()) {
-    const result = await invoke<{ status: number; body: string }>("hardware_bridge_request", {
-      path,
-      method: options.method ?? "GET",
-      body: typeof options.body === "string" ? options.body : null,
-    });
+  if (isDesktopApp()) {
+    const result = await desktopInvoke<{ status: number; body: string }>(
+      "hardware_bridge_request",
+      {
+        path,
+        method: options.method ?? "GET",
+        body: typeof options.body === "string" ? options.body : null,
+      },
+    );
     return new Response(result.body, {
       status: result.status,
       headers: { "Content-Type": "application/json" },
@@ -69,12 +72,9 @@ export interface LocalHardwareAllowlist {
   error?: string;
 }
 
-/** Detecta se o SIGA está a ser executado dentro do Tauri 2 Desktop Nativo */
-export function isTauriDesktop(): boolean {
-  return isTauri();
-}
+export { isDesktopApp };
 
-/** dispara relé de catraca usando Rust nativo no Tauri 2 ou fallback HTTP Python */
+/** Dispara o relé da catraca pela app instalada ou, no navegador, pelo daemon Python. */
 export async function triggerTurnstileRelay(options: HardwarePulseOptions) {
   const ip = options.ipAddress || "127.0.0.1";
   const gate = options.gate ?? 1;
@@ -84,8 +84,8 @@ export async function triggerTurnstileRelay(options: HardwarePulseOptions) {
     throw new Error("Catraca ou direcção inválida.");
   }
   // Um deviceId local exige a allowlist do daemon; nunca contornar essa autorização.
-  if (isTauriDesktop() && !options.deviceId) {
-    const res = await invoke<{ success: boolean; message: string; bytes_sent: number }>(
+  if (isDesktopApp() && !options.deviceId) {
+    const res = await desktopInvoke<{ success: boolean; message: string; bytes_sent: number }>(
       "pulse_turnstile_relay",
       { ipAddress: ip, gate, direction },
     );
@@ -120,13 +120,13 @@ export async function triggerTurnstileRelay(options: HardwarePulseOptions) {
   return { source: "python_http_daemon", ...data.result };
 }
 
-/** Imprime recibo térmico via Rust nativo no Tauri 2 ou fallback HTTP Python */
+/** Imprime recibo térmico pela app instalada ou, no navegador, pelo daemon Python. */
 export async function printThermalReceiptNative(options: ThermalPrintOptions) {
   if (!options.receiptText.trim() || new TextEncoder().encode(options.receiptText).length > 65536) {
     throw new Error("Texto de impressão vazio ou demasiado longo.");
   }
-  if (isTauriDesktop()) {
-    const res = await invoke<{ success: boolean; message: string; bytes_sent: number }>(
+  if (isDesktopApp()) {
+    const res = await desktopInvoke<{ success: boolean; message: string; bytes_sent: number }>(
       "print_thermal_receipt_native",
       { printerIp: options.printerIp, text: options.receiptText },
     );
@@ -314,9 +314,9 @@ export async function checkPythonHardwareBridgeHealth(): Promise<HardwareBridgeH
 
 /** Obtém detalhes do sistema operativo nativo (Windows / macOS / Linux) */
 export async function getNativeSystemInfo(): Promise<SystemInfoResult> {
-  if (isTauriDesktop()) {
+  if (isDesktopApp()) {
     try {
-      return await invoke<SystemInfoResult>("get_system_info");
+      return await desktopInvoke<SystemInfoResult>("get_system_info");
     } catch {
       // fallback
     }

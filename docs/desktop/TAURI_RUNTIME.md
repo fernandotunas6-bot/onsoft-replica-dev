@@ -1,5 +1,9 @@
 # SIGA Desktop — Danny Smith Tauri Template
 
+> **20/12/2026:** esta é a app 1.x (tags `v1.*`). A 2.x é Electron, com os mesmos comandos
+> nativos: [ELECTRON_RUNTIME.md](ELECTRON_RUNTIME.md). No SIGA web usar `isDesktopApp()` e
+> `desktopInvoke()` de `src/lib/desktop-runtime.ts`; `isTauriDesktop` deixou de existir.
+
 A base desktop é o [Danny Smith Tauri Template](https://github.com/dannysmith/tauri-template), commit `437a18b9b63924833857f299217a5270f009d120`, licença MIT preservada em `desktop/LICENSE.md`. A adopção inclui React/Vite/TypeScript, Tailwind/shadcn, Zustand, TanStack Query, i18next, paleta de comandos, preferências, menus nativos, quick pane, recuperação de dados, testes e arquitectura Rust com tauri-specta.
 
 ## Estrutura e desenvolvimento

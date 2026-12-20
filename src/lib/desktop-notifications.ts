@@ -1,4 +1,4 @@
-import { isTauriDesktop, notifyNative } from "@/lib/desktop-utils";
+import { isDesktopApp, notifyNative } from "@/lib/desktop-utils";
 
 /**
  * Notificações do sistema na app desktop: mensagens novas, comunicados publicados e
@@ -107,6 +107,6 @@ export function createNoticeBatcher<T>(
 
 /** Envia uma notificação do sistema só na app e só em segundo plano. */
 export async function notifyInBackground(title: string, body: string) {
-  if (!isTauriDesktop() || !appInBackground()) return false;
+  if (!isDesktopApp() || !appInBackground()) return false;
   return notifyNative(title, body);
 }

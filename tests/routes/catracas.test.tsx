@@ -98,7 +98,7 @@ afterEach(() => {
 });
 
 vi.mock("@/lib/tauri-bridge", () => ({
-  isTauriDesktop: () => false,
+  isDesktopApp: () => false,
   checkPythonHardwareBridgeHealth: vi.fn().mockResolvedValue({ online: false }),
   triggerTurnstileRelay: vi.fn().mockResolvedValue({ success: true, source: "mock" }),
   discoverLocalHardwareDevices: vi.fn().mockResolvedValue({ ok: true, devices: [] }),

@@ -63,7 +63,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { clearOfflineQueries } from "@/lib/offline/offline-queries";
 import { clearRecentNav } from "@/lib/navigation-memory";
 import { Link } from "@tanstack/react-router";
-import { isTauriDesktop } from "@/lib/desktop-utils";
+import { isDesktopApp } from "@/lib/desktop-utils";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -214,7 +214,7 @@ export function AuthGate({
         window.matchMedia("(display-mode: standalone)").matches ||
         (window.navigator as unknown as { standalone?: boolean }).standalone === true;
       setIsStandalone(Boolean(isStandaloneMode));
-      setInsideDesktopApp(isTauriDesktop());
+      setInsideDesktopApp(isDesktopApp());
       try {
         const until = Number(localStorage.getItem(INSTALL_DISMISSED_KEY));
         setInstallDismissed(Number.isFinite(until) && until > Date.now());

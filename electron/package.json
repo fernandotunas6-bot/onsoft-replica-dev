@@ -1,0 +1,38 @@
+{
+  "name": "siga-plus-desktop",
+  "productName": "SIGA Plus",
+  "version": "2.0.0",
+  "description": "SIGA Plus — gestão escolar no computador (Windows e macOS)",
+  "author": "OnSoft",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "dist/main.cjs",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/build.mjs && electron .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test && npm run build",
+    "dist:win": "node scripts/build.mjs && electron-builder --win nsis --x64 --publish never",
+    "dist:mac": "node scripts/build.mjs && electron-builder --mac --publish never",
+    "dist:linux": "node scripts/build.mjs && electron-builder --linux --publish never",
+    "pack": "node scripts/build.mjs && electron-builder --dir --publish never"
+  },
+  "dependencies": {
+    "better-sqlite3-multiple-ciphers": "13.2.0",
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3",
+    "vitest": "4.0.16"
+  },
+  "homepage": "https://www.portal-siga.com"
+}

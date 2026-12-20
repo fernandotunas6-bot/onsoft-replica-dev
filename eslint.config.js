@@ -23,6 +23,8 @@ export default tseslint.config(
       // Código de terceiros copiado só para estudo (ver estudo/README.md).
       "estudo/**",
       "desktop/**",
+      // App Electron: pacote próprio (electron/package.json) com typecheck e testes seus.
+      "electron/**",
       "modelo de pautas/**",
       "playwright-report/**",
       "reports/**",

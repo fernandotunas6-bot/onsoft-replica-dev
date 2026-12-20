@@ -7,7 +7,8 @@ import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { PayflowBrandIcon } from "@/features/finance/components/PayflowBrandIcon";
 import { createPayflowAdminLaunch } from "@/features/finance/server";
-import { isTauriDesktop } from "@/lib/desktop-utils";
+import { isDesktopApp } from "@/lib/desktop-utils";
+import { desktopInvoke } from "@/lib/desktop-runtime";
 import { getPayflowAdminUrl } from "@/lib/ecosystem-urls";
 import { cn } from "@/lib/utils";
 import { isPayflowUiEnabled } from "@/lib/payflow-switch";
@@ -44,11 +45,10 @@ function PayflowAdminLaunchButtonEnabled({
     try {
       setBusy(true);
       const launch = await createPayflowAdminLaunch();
-      // App desktop: o webview não abre o POST com target="_blank". O Rust abre o
+      // App desktop: a janela não abre o POST com target="_blank". A app abre o
       // PayFlow numa janela própria e faz lá a troca SSO (comando open_payflow).
-      if (isTauriDesktop()) {
-        const { invoke } = await import("@tauri-apps/api/core");
-        await invoke("open_payflow", {
+      if (isDesktopApp()) {
+        await desktopInvoke("open_payflow", {
           exchangeUrl: launch.exchangeUrl,
           assertion: launch.assertion,
           redirectTo: "/admin",

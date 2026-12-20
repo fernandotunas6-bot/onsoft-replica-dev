@@ -1,0 +1,162 @@
+name: Release SIGA Plus (Electron)
+
+# Instaladores do SIGA Plus 2.x (Electron) para Windows, macOS e Linux.
+# A 1.x (Tauri) continua no release-desktop.yml, só com tags v1.*.
+# Guia: docs/desktop/ELECTRON_RUNTIME.md.
+on:
+  push:
+    tags:
+      - "v[2-9].*"
+      - "v[1-9][0-9].*"
+  # Alternativa a enviar a tag: Actions → Release SIGA Plus (Electron) → Run workflow,
+  # no main, com a versão de electron/package.json. Cria a tag v<versão> no main.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versão da app (ex.: 2.0.0); cria a tag v<versão> no main"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}
+
+concurrency:
+  group: electron-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validar versão e testes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tag igual à versão da app
+        run: |
+          expected="v$(node -p "require('./electron/package.json').version")"
+          if [ "$RELEASE_TAG" != "$expected" ]; then
+            echo "::error::A tag ($RELEASE_TAG) não é a versão da app ($expected)."
+            exit 1
+          fi
+      - run: npm ci --prefix electron
+      - run: npm --prefix electron run typecheck
+      - run: npm --prefix electron test
+
+      - name: Criar a tag (arranque manual)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Corra este workflow a partir do main."
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null; then
+            echo "::error::A tag $RELEASE_TAG já existe."
+            exit 1
+          fi
+          git tag "$RELEASE_TAG" "$GITHUB_SHA"
+          git push origin "refs/tags/$RELEASE_TAG"
+
+      # Um só rascunho para os três sistemas: os builds juntam-lhe os instaladores.
+      - name: Criar a release em rascunho
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "A release $RELEASE_TAG já existe."
+            exit 0
+          fi
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft \
+            --title "SIGA Plus $RELEASE_TAG" --notes-file - <<'EOF'
+          App do SIGA Plus para computador: o portal da escola com impressão directa, catracas, sessão protegida por PIN, páginas de trabalho e lançamentos guardados sem rede.
+
+          **Transferir e instalar:** https://www.portal-siga.com/download
+
+          | Sistema | Ficheiro |
+          |---|---|
+          | Windows 10/11 (64 bits) | `SIGA-Desktop-Windows-x64-setup.exe` |
+          | macOS 11+ (Intel e Apple Silicon) | `SIGA-Desktop-macOS-universal.dmg` |
+          | Ubuntu / Debian | `SIGA-Desktop-Linux-amd64.deb` |
+          | Fedora / openSUSE | `SIGA-Desktop-Linux-x86_64.rpm` |
+          | Outras distribuições Linux | `SIGA-Desktop-Linux-x86_64.AppImage` |
+
+          A 2.x substitui a SIGA Desktop 1.x e instala-se ao lado dela. Antes de desinstalar a 1.x, confirme que não há chamadas ou notas por enviar. Sem certificado de editor, o Windows (SmartScreen) e o macOS (Gatekeeper) pedem confirmação na primeira instalação. Somas SHA-256 em `SHA256SUMS.txt`.
+          EOF
+
+  build:
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win
+          - os: macos-latest
+            target: --mac
+          - os: ubuntu-22.04
+            target: --linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: rpmbuild (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm
+
+      - run: npm ci --prefix electron
+      - run: npm --prefix electron run build
+
+      # Assinatura: com os segredos, Windows e macOS saem assinados (e o macOS
+      # notarizado). Sem eles, o Windows sai sem assinatura e o macOS com assinatura
+      # ad hoc; o actualizador automático do macOS só funciona com a app assinada.
+      - name: Instaladores
+        shell: bash
+        working-directory: electron
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_LINK: ${{ runner.os == 'macOS' && secrets.MAC_CSC_LINK || secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.MAC_CSC_KEY_PASSWORD || secrets.WIN_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          extra=()
+          if [ -z "$CSC_LINK" ]; then
+            unset CSC_LINK CSC_KEY_PASSWORD
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+            if [ "$RUNNER_OS" = "macOS" ]; then extra+=(-c.mac.identity=-); fi
+          fi
+          if [ "$RUNNER_OS" = "macOS" ] && [ -n "${CSC_LINK:-}" ] && [ -n "$APPLE_ID" ]; then
+            extra+=(-c.mac.notarize=true)
+          fi
+          npx electron-builder ${{ matrix.target }} --publish always "${extra[@]}"
+
+      # Cópias com nomes fixos: o site (/download) liga a releases/latest/download/<nome>,
+      # e o publish-desktop-release.yml confirma estes nomes antes de publicar.
+      - name: Instaladores com nomes fixos
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          out=electron/release
+          fixed=$(mktemp -d)
+          case "$RUNNER_OS" in
+            Windows)
+              cp "$out/SIGA-Plus-$version-win-x64.exe" "$fixed/SIGA-Desktop-Windows-x64-setup.exe" ;;
+            macOS)
+              cp "$out/SIGA-Plus-$version-mac-universal.dmg" "$fixed/SIGA-Desktop-macOS-universal.dmg" ;;
+            Linux)
+              cp "$out/SIGA-Plus-$version-linux-x86_64.AppImage" "$fixed/SIGA-Desktop-Linux-x86_64.AppImage"
+              cp "$out/SIGA-Plus-$version-linux-amd64.deb" "$fixed/SIGA-Desktop-Linux-amd64.deb"
+              cp "$out/SIGA-Plus-$version-linux-x86_64.rpm" "$fixed/SIGA-Desktop-Linux-x86_64.rpm" ;;
+          esac
+          gh release upload "$RELEASE_TAG" "$fixed"/* --clobber --repo "$GITHUB_REPOSITORY"

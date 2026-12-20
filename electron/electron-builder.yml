@@ -1,0 +1,81 @@
+# Instaladores do SIGA Plus (Electron). Ver docs/desktop/ELECTRON_RUNTIME.md.
+appId: ao.onsoft.sigaplus
+productName: SIGA Plus
+copyright: SIGA © 2026 OnSoft
+artifactName: "SIGA-Plus-${version}-${os}-${arch}.${ext}"
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - static/**
+  - package.json
+  - "!**/*.map"
+  # Fontes C do SQLCipher: só os binários pré-compilados (prebuilds/) vão no instalador.
+  - "!**/node_modules/better-sqlite3-multiple-ciphers/{deps,src}/**"
+asarUnpack:
+  # O módulo nativo da base cifrada não corre de dentro do arquivo asar.
+  - "**/node_modules/better-sqlite3-multiple-ciphers/**"
+npmRebuild: false
+electronLanguages:
+  - pt-PT
+  - pt-BR
+  - en-US
+  - fr
+publish:
+  provider: github
+  owner: fernandotunas6-bot
+  repo: onsoft-replica-dev
+  releaseType: draft
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.ico
+  signtoolOptions:
+    # Com certificado de assinatura (segredos CSC_LINK/CSC_KEY_PASSWORD no CI), o
+    # actualizador só aceita instaladores assinados por este editor.
+    publisherName: OnSoft
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: SIGA Plus
+  uninstallDisplayName: SIGA Plus
+  # Desinstalar não apaga o cofre nem a base local (a fila offline pode estar lá).
+  deleteAppDataOnUninstall: false
+  language: "2070"
+
+mac:
+  # Universal (Intel e Apple Silicon num só ficheiro), como o instalador da 1.x.
+  # O .zip é o que o actualizador descarrega.
+  target:
+    - target: dmg
+      arch: [universal]
+    - target: zip
+      arch: [universal]
+  icon: build/icon.icns
+  category: public.app-category.education
+  minimumSystemVersion: "11.0"
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    NSCameraUsageDescription: O SIGA usa a câmara para ler códigos QR de presença.
+dmg:
+  title: SIGA Plus ${version}
+
+linux:
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+    - target: rpm
+      arch: [x64]
+  icon: build/icon.png
+  category: Education
+  maintainer: OnSoft <suporte@portal-siga.com>

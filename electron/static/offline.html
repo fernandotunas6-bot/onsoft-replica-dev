@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SIGA Plus — Sem ligação</title>
+    <link rel="stylesheet" href="offline.css" />
+  </head>
+  <body>
+    <main class="card" aria-live="polite">
+      <img class="logo" src="icon.png" alt="" width="64" height="64" />
+      <h1>Sem ligação ao SIGA</h1>
+      <p>
+        Esta é a primeira abertura do SIGA Plus neste computador, ou as páginas ainda não foram
+        guardadas. Ligue o computador à Internet uma vez: a partir daí, as páginas de trabalho abrem
+        sem rede e as chamadas e notas lançadas offline ficam guardadas no cofre do posto.
+      </p>
+      <p id="estado" class="estado">A aguardar ligação…</p>
+      <a id="tentar" class="botao" href="#">Tentar de novo</a>
+    </main>
+    <script src="offline.js"></script>
+  </body>
+</html>

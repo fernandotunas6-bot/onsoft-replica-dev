@@ -1,4 +1,4 @@
-import { isTauri } from "@tauri-apps/api/core";
+import { desktopInvoke, isDesktopApp } from "@/lib/desktop-runtime";
 import { outboxItems } from "@/lib/offline/outbox";
 
 export interface NativeUpdateInfo {
@@ -16,16 +16,15 @@ type AppUpdate = {
 };
 
 /**
- * Procura uma versão nova da app desktop (comando Rust `check_app_update`).
+ * Procura uma versão nova da app desktop (comando `check_app_update`).
  *
- * O portal não recebe as permissões do plugin updater: verificar e instalar são dois
- * comandos da app. Sem chave pública configurada na versão instalada, o Rust responde
+ * O portal não recebe acesso ao actualizador: verificar e instalar são dois comandos da
+ * app. Sem actualizações configuradas na versão instalada, a app responde
  * `configured: false` sem ir à rede; fora da app não faz nada.
  */
 export async function checkNativeUpdate(): Promise<NativeUpdateInfo> {
-  if (!isTauri()) return { configured: false, available: false };
-  const { invoke } = await import("@tauri-apps/api/core");
-  const update = await invoke<AppUpdate>("check_app_update");
+  if (!isDesktopApp()) return { configured: false, available: false };
+  const update = await desktopInvoke<AppUpdate>("check_app_update");
   return {
     configured: update.configured,
     available: update.available,
@@ -36,12 +35,11 @@ export async function checkNativeUpdate(): Promise<NativeUpdateInfo> {
 
 /**
  * Descarrega, verifica a assinatura, instala e reinicia (comando `install_app_update`).
- * No Windows o instalador fecha a app; nos outros sistemas o Rust reinicia-a.
+ * No Windows o instalador fecha a app; nos outros sistemas a app reinicia-se.
  */
 export async function installNativeUpdate(): Promise<boolean> {
-  if (!isTauri()) return false;
-  const { invoke } = await import("@tauri-apps/api/core");
-  await invoke("install_app_update");
+  if (!isDesktopApp()) return false;
+  await desktopInvoke("install_app_update");
   return true;
 }
 

@@ -1,9 +1,9 @@
-import { isTauri } from "@tauri-apps/api/core";
+import { isDesktopApp } from "@/lib/desktop-runtime";
 import { createNativeStrongholdStore, type NativeSecretStore } from "@/lib/native-stronghold";
 
 /**
- * Sessão do Supabase na app desktop, guardada no cofre nativo (Stronghold) em vez do
- * localStorage do WebView, que fica em texto simples no disco.
+ * Sessão do Supabase na app desktop, guardada no cofre nativo (Electron ou Stronghold do
+ * Tauri) em vez do localStorage do WebView, que fica em texto simples no disco.
  *
  * O cliente Supabase usa `desktopSessionStorage()` como `auth.storage`. Cada leitura ou
  * escrita espera que o posto desbloqueie o cofre com o PIN (`DesktopVaultGate`): até
@@ -22,7 +22,7 @@ export function isSupabaseAuthKey(key: string) {
 }
 
 export function isDesktopSessionRuntime() {
-  return typeof window !== "undefined" && isTauri();
+  return typeof window !== "undefined" && isDesktopApp();
 }
 
 export function desktopSessionStorage() {

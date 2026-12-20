@@ -37,7 +37,7 @@ vi.mock("@/features/messages/chat-server", () => ({
     ],
   }),
 }));
-vi.mock("@/lib/desktop-utils", () => ({ isTauriDesktop: () => true, notifyNative }));
+vi.mock("@/lib/desktop-utils", () => ({ isDesktopApp: () => true, notifyNative }));
 
 import { DesktopNotifications } from "@/components/layout/DesktopNotifications";
 

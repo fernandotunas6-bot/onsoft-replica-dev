@@ -1,7 +1,12 @@
-import { isTauri } from "@tauri-apps/api/core";
+import {
+  desktopInvoke,
+  isDesktopApp,
+  isElectronDesktop,
+  isTauriRuntime,
+} from "@/lib/desktop-runtime";
 
 /**
- * Utilitários para integração do SIGA com o ambiente Desktop (Tauri v2).
+ * Utilitários para integração do SIGA com a app instalada (Electron 2.x ou Tauri 1.x).
  */
 
 export interface HardwareCommandResult {
@@ -16,12 +21,7 @@ export interface SystemInfo {
   is_desktop_native: boolean;
 }
 
-/**
- * Verifica se o SIGA está a ser executado dentro do runtime nativo do Tauri.
- */
-export function isTauriDesktop(): boolean {
-  return isTauri();
-}
+export { isDesktopApp };
 
 /**
  * Abre links externos no navegador padrão do sistema operativo (macOS / Windows).
@@ -35,9 +35,8 @@ export async function openExternalLink(url: string): Promise<void> {
   ) {
     throw new Error("Ligação externa não permitida.");
   }
-  if (isTauriDesktop()) {
-    const { invoke } = await import("@tauri-apps/api/core");
-    await invoke("open_external_url", { url: target.href });
+  if (isDesktopApp()) {
+    await desktopInvoke("open_external_url", { url: target.href });
     return;
   }
 
@@ -47,11 +46,19 @@ export async function openExternalLink(url: string): Promise<void> {
 }
 
 /**
- * Envia uma notificação nativa apenas quando o SIGA está no runtime Tauri.
+ * Envia uma notificação do sistema apenas dentro da app instalada.
  * A permissão é solicitada somente quando esta função é chamada explicitamente.
  */
 export async function notifyNative(title: string, body?: string): Promise<boolean> {
-  if (!isTauriDesktop()) return false;
+  if (isElectronDesktop()) {
+    try {
+      return await desktopInvoke<boolean>("desktop_notify", { title, body: body ?? "" });
+    } catch (e) {
+      console.warn("Erro ao enviar notificação nativa do SIGA", e);
+      return false;
+    }
+  }
+  if (!isTauriRuntime()) return false;
 
   try {
     const { isPermissionGranted, requestPermission, sendNotification } =
@@ -73,17 +80,16 @@ export async function notifyNative(title: string, body?: string): Promise<boolea
 }
 
 /**
- * Aciona o relé da catraca via TCP Socket diretamente pelo Rust nativo (Desktop).
+ * Aciona o relé da catraca via TCP pela app instalada (Desktop).
  */
 export async function pulseTurnstileRelay(
   ipAddress: string,
   gate: number,
   direction: "entry" | "exit",
 ): Promise<HardwareCommandResult> {
-  if (isTauriDesktop()) {
+  if (isDesktopApp()) {
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      return await invoke<HardwareCommandResult>("pulse_turnstile_relay", {
+      return await desktopInvoke<HardwareCommandResult>("pulse_turnstile_relay", {
         ipAddress,
         gate,
         direction,
@@ -102,16 +108,15 @@ export async function pulseTurnstileRelay(
 }
 
 /**
- * Envia comando ESC/POS de impressão térmica via TCP Socket diretamente em Rust nativo (Desktop).
+ * Envia comando ESC/POS de impressão térmica via TCP pela app instalada (Desktop).
  */
 export async function printThermalReceiptNative(
   printerIp: string,
   text: string,
 ): Promise<HardwareCommandResult> {
-  if (isTauriDesktop()) {
+  if (isDesktopApp()) {
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      return await invoke<HardwareCommandResult>("print_thermal_receipt_native", {
+      return await desktopInvoke<HardwareCommandResult>("print_thermal_receipt_native", {
         printerIp,
         text,
       });
@@ -132,10 +137,9 @@ export async function printThermalReceiptNative(
  * Obtém informações nativas sobre o sistema operativo e arquitetura.
  */
 export async function getSystemInfo(): Promise<SystemInfo> {
-  if (isTauriDesktop()) {
+  if (isDesktopApp()) {
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      return await invoke<SystemInfo>("get_system_info");
+      return await desktopInvoke<SystemInfo>("get_system_info");
     } catch (e) {
       console.warn("Erro ao invocar get_system_info", e);
     }
