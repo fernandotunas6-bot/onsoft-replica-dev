@@ -130,11 +130,13 @@ describe("login Google com identidade SIGA Plus", () => {
   it("pede o botão em português e com a largura medida", async () => {
     vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "public-client.apps.googleusercontent.com");
     vi.stubEnv("VITE_GOOGLE_ALLOWED_ORIGINS", window.location.origin);
-    const renderButton = vi.fn((element: HTMLElement) => {
-      const button = document.createElement("button");
-      button.textContent = "Botão Google oficial";
-      element.appendChild(button);
-    });
+    const renderButton = vi.fn(
+      (element: HTMLElement, _options: { locale: string; width: number }) => {
+        const button = document.createElement("button");
+        button.textContent = "Botão Google oficial";
+        element.appendChild(button);
+      },
+    );
     Object.defineProperty(window, "google", {
       configurable: true,
       value: { accounts: { id: { initialize: vi.fn(), renderButton } } },
@@ -148,8 +150,8 @@ describe("login Google com identidade SIGA Plus", () => {
       />,
     );
     await screen.findByText("Botão Google oficial");
-    const options = renderButton.mock.calls[0]?.[1] as unknown as { locale: string; width: number };
-    expect(options.locale).toBe("pt-PT");
-    expect(options.width).toBe(googleButtonWidth(0, window.innerWidth));
+    const options = renderButton.mock.calls[0]?.[1];
+    expect(options?.locale).toBe("pt-PT");
+    expect(options?.width).toBe(googleButtonWidth(0, window.innerWidth));
   });
 });
