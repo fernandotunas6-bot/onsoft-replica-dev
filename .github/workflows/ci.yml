@@ -45,11 +45,14 @@ jobs:
       - name: Instalar dependências
         run: bun install --frozen-lockfile
 
+      # Excepção aceite (docs/SECURITY.md §5): GHSA-2756-j7rr-9464 (unzipper, via exceljs) só
+      # afecta a extracção de zips para o disco, que o SIGA não faz; a versão corrigida
+      # (0.12.5) puxa o @aws-sdk/client-s3 e parte o build do servidor.
       - name: Auditoria de segurança
         run: |
           mkdir -p reports/security
           set -o pipefail
-          bun audit --audit-level=high 2>&1 | tee reports/security/dependency-audit.txt
+          bun audit --audit-level=high --ignore=GHSA-2756-j7rr-9464 2>&1 | tee reports/security/dependency-audit.txt
 
       # Os painéis têm lockfiles próprios (npm) e servidores próprios (PayFlow,
       # ADMIN): sem isto, avisos altos/críticos neles não apareciam no CI.
