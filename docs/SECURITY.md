@@ -127,6 +127,14 @@
 - **`bun audit --audit-level=high`** em cada push e pull request: o build falha se entrar um pacote com vulnerabilidade alta/crítica.
 - **Scan semanal agendado** (segundas, 04:00 UTC): repete a auditoria de dependências, gera `reports/security/*` e publica como artefacto; falha se surgirem novos problemas.
 - Relatórios anteriores ficam disponíveis nos artefactos de cada execução.
+- **Aviso aceite, com prazo:** `GHSA-2756-j7rr-9464` (unzipper ≤ 0.12.4, Zip Slip ao extrair
+  ficheiros). Chega pelo `exceljs` 4.4.0, que prende `unzipper@^0.10.11` e só o usa no leitor
+  em fluxo (`Parse`); nem o exceljs nem o SIGA chamam `Extract`, e o Worker não tem disco. O
+  unzipper 0.12.5 parte a construção do Worker (importa `@aws-sdk/client-s3`), por isso o CI e
+  `npm run check:security` ignoram só este GHSA. Tirar o `--ignore` quando o exceljs aceitar
+  unzipper ≥ 0.12.5 (análise 23, P2-5).
+- O servidor de desenvolvimento ouve só em `localhost` (`vite.config.ts`); `npm run dev:lan`
+  abre-o à rede local, quando for preciso testar noutro aparelho.
 
 ## 6. Testes de segurança da base de dados
 

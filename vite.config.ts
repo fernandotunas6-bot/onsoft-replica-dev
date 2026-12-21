@@ -46,6 +46,12 @@ const publicAssetCache = {
 
 export default defineConfig({
   vite: {
+    // O servidor de desenvolvimento só no próprio computador (análise 23, P2-5): o adaptador
+    // Lovable abre-o a toda a rede ("::") por omissão, e uma falha do servidor de
+    // desenvolvimento (como a GHSA-p4f5-76q4-ffq7 do vite < 8.2.5) ficava ao alcance de
+    // qualquer máquina no mesmo Wi-Fi. Para testar num telemóvel: `npm run dev:lan`. Na
+    // sandbox da Lovable o adaptador continua a impor "::" e a porta 8080.
+    server: { host: "localhost" },
     // Sem confiar em X-Forwarded-Host/-Proto (análise 22, P2-1): o próprio plugin avisa que
     // só é seguro no alojamento da Lovable, cujos proxies reescrevem esses cabeçalhos. A
     // produção corre na Cloudflare, que os deixa passar tal como o cliente os envia; o
