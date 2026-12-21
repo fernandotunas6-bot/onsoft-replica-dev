@@ -84,6 +84,19 @@ export async function passwordGrant(
   return { ok: false, error: "unavailable" };
 }
 
+/**
+ * A conta que um identificador procura, na mesma forma que `resolveBiOrEmailToUserEmail`
+ * a procura: e-mail em minúsculas; B.I. ou telefone sem espaços, pontos nem hífenes e em
+ * maiúsculas. É a chave do limite de tentativas por conta: antes contava o texto tal como
+ * foi escrito, e «004212984LA042», «004 212 984 LA 042» e «0042-12984-LA042» eram três
+ * contadores para a mesma conta (análise 23, P3-1).
+ */
+export function loginAccountKey(identifier: string): string {
+  const trimmed = identifier.trim();
+  if (trimmed.includes("@")) return trimmed.toLowerCase();
+  return normalizeAngolaIdentity(trimmed);
+}
+
 export async function resolveBiOrEmailToUserEmail(identifier: string): Promise<string> {
   const trimmed = identifier.trim();
   if (trimmed.includes("@")) {

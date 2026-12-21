@@ -19,7 +19,7 @@ import {
   sendResendEmail,
 } from "@/features/integrations/resend-client";
 import { isRateLimitBypassed } from "@/lib/rate-limit";
-import { signInWithIdentifierInputSchema } from "./bi-login";
+import { loginAccountKey, signInWithIdentifierInputSchema } from "./bi-login";
 import { recordAccessAudit } from "@/features/audit/record-audit";
 import { requireAal2 } from "@/features/hr/require-aal2";
 import { reportSigaError } from "@/lib/ops-report";
@@ -903,7 +903,7 @@ export const signInWithIdentifierFn = createServerFn({ method: "POST" })
     const host = studentNumber ? requestHostname() : null;
     const identifierKey = studentNumber
       ? `bi_login_identifier:${host ?? ""}:${studentNumber}`
-      : `bi_login_identifier:${data.identifier.trim().toLowerCase()}`;
+      : `bi_login_identifier:${loginAccountKey(data.identifier)}`;
     if (!isRateLimitBypassed(rateLimitKey)) {
       const { consumeRateLimit } = await import("@/lib/shared-rate-limit");
       const ipOk = await consumeRateLimit([rateLimitKey], BI_LOOKUP_RATE_LIMIT);
