@@ -18,6 +18,7 @@ import { ProfileSettingsPanel } from "@/features/auth/ProfileSettingsPanel";
 import { TeacherContactVisibilityPanel } from "@/features/people/TeacherContactVisibilityPanel";
 import { PasswordChangeForm } from "@/features/auth/PasswordChangeForm";
 import { EmailChangeForm } from "@/features/auth/EmailChangeForm";
+import { ConnectedAppsPanel } from "@/features/auth/ConnectedAppsPanel";
 import { useCurrentAccount } from "@/features/auth/use-current-account";
 import { getCreateSchoolUrl } from "@/lib/ecosystem-urls";
 
@@ -214,6 +215,15 @@ function PerfilPage() {
                       Auth e pode ser ativado nas políticas institucionais da escola.
                     </p>
                   </div>
+                </div>
+              </Panel>
+
+              <Panel
+                title="Aplicações ligadas"
+                description="Assistentes de IA a que deu acesso à sua conta; revogue os que não reconhece"
+              >
+                <div className="max-w-md">
+                  <ConnectedAppsPanel />
                 </div>
               </Panel>
             </TabsContent>

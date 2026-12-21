@@ -60,7 +60,8 @@ describe("tokens de aplicações OAuth", () => {
 
   it("o consentimento mostra o endereço de regresso", () => {
     const consent = read("src/routes/[.]lovable.oauth.consent.tsx");
-    expect(consent).toContain("hostOf(details?.redirect_uri)");
-    expect(consent).toContain("Regressa a:");
+    // Classificado e em destaque (análise 23, P1-2; tests/auth/oauth-connected-apps.test.tsx).
+    expect(consent).toContain("describeReturnAddress(details?.redirect_uri)");
+    expect(consent).toContain("O acesso vai para");
   });
 });
