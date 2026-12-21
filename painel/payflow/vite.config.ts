@@ -13,6 +13,9 @@ const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
 
 const localBindingConfig = {
   main: "./worker/index.ts",
+  // A data com que o Worker está publicado (Cloudflare, 21/12/2026). Sem ela, o plugin usa a
+  // do workerd instalado e cada subida das ferramentas mudaria o runtime da produção.
+  compatibility_date: "2026-05-15",
   compatibility_flags: ["nodejs_compat"],
   d1_databases: d1
     ? [

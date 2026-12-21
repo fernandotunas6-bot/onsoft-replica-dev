@@ -135,6 +135,16 @@
   unzipper ≥ 0.12.5 (análise 23, P2-5).
 - O servidor de desenvolvimento ouve só em `localhost` (`vite.config.ts`); `npm run dev:lan`
   abre-o à rede local, quando for preciso testar noutro aparelho.
+- **Painéis (`npm audit --audit-level=high`) com as dependências de desenvolvimento.** No
+  PayFlow, o `vinext`, o `react-server-dom-webpack` e o `vite` estão em `devDependencies` mas
+  vão dentro do Worker: com `--omit=dev`, a execução remota nos Server Components
+  (GHSA-xqc2-xf4c-x3h3, `react-server-dom-webpack` < 19.2.9) passou despercebida (análise 23,
+  P2-5). Excepção: o DOC, cujo `vitepress` 1.6.4 (último estável) traz o vite 5; a crítica
+  dele só existe com o servidor de desenvolvimento exposto na rede (`vitepress dev` ouve em
+  `localhost`) e a produção é HTML estático. Tirar a excepção quando o vitepress 2 for estável.
+- O PayFlow fixa a `compatibility_date` do Worker (`painel/payflow/vite.config.ts`): sem ela,
+  cada subida do plugin da Cloudflare mudava o runtime da produção para a data do workerd
+  instalado.
 
 ## 6. Testes de segurança da base de dados
 

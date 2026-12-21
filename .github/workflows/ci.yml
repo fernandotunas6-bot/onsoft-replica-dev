@@ -59,13 +59,21 @@ jobs:
       # Os painéis têm lockfiles próprios (npm) e servidores próprios (PayFlow,
       # ADMIN): sem isto, avisos altos/críticos neles não apareciam no CI.
       # `npm audit` lê o package-lock.json; não precisa de instalar.
+      # Com as dependências de desenvolvimento: no PayFlow, vinext, react-server-dom-webpack
+      # e vite estão em devDependencies e vão dentro do Worker; com --omit=dev, a execução
+      # remota nos Server Components (GHSA-xqc2-xf4c-x3h3) não aparecia (análise 23, P2-5).
+      # Excepção: o DOC. O vitepress 1.6.4 (último estável) traz o vite 5, cuja crítica só
+      # existe com o servidor de desenvolvimento exposto na rede (`vitepress dev` fica em
+      # localhost) e a produção é HTML estático. Tirar a excepção com o vitepress 2 estável.
       - name: Auditoria de segurança dos painéis
         run: |
           set -o pipefail
           failed=0
           for app in web admin payflow docs; do
             echo "== painel/$app"
-            npm audit --prefix "painel/$app" --omit=dev --audit-level=high 2>&1 \
+            omit=""
+            if [ "$app" = docs ]; then omit="--omit=dev"; fi
+            npm audit --prefix "painel/$app" $omit --audit-level=high 2>&1 \
               | tee "reports/security/dependency-audit-$app.txt" || failed=1
           done
           exit "$failed"
