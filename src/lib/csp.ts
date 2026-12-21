@@ -71,9 +71,19 @@ export const CONTENT_SECURITY_POLICY = policyWith();
  * Com a política do SIGA, cada página vista mandava 9 relatórios (a folha e 8 ficheiros
  * de letra): 9 pedidos ao Worker por visita, e relatórios que nunca ficariam limpos.
  */
+/**
+ * Métricas da Cloudflare (Web Analytics): a zona injecta `beacon.min.js` nas páginas e o
+ * beacon envia para `cloudflareinsights.com`. Sem isto, a política obrigatória bloqueava-o
+ * e os sites das escolas não contavam visitas (análise 23, P3-5; o `escola.` já o permite).
+ */
+const CLOUDFLARE_BEACON_SCRIPT = "https://static.cloudflareinsights.com";
+const CLOUDFLARE_BEACON_CONNECT = "https://cloudflareinsights.com";
+
 export const SCHOOL_WEBSITE_CONTENT_SECURITY_POLICY = policyWith({
+  "script-src": CLOUDFLARE_BEACON_SCRIPT,
   "style-src": "https://fonts.googleapis.com",
   "font-src": "https://fonts.gstatic.com",
+  "connect-src": CLOUDFLARE_BEACON_CONNECT,
 });
 
 /**
@@ -86,14 +96,15 @@ export const SCHOOL_WEBSITE_CONTENT_SECURITY_POLICY = policyWith({
  * páginas do modelo não têm scripts em linha, `on…=` nem `javascript:` (verificado em
  * `tests/school-website/website-csp.test.ts`) e só carregam `/_school-website/*.js`,
  * por isso `script-src 'self'` não bloqueia nada do modelo e bloqueia o que for injectado.
- * Sem Google (GSI) nem hCaptcha: o website não os usa. Os estilos em linha continuam
- * permitidos (o modelo usa quatro `style=`).
+ * A única origem de fora é o beacon de métricas da Cloudflare, servido pela própria
+ * Cloudflare (não aceita conteúdo de terceiros). Sem Google (GSI) nem hCaptcha: o website
+ * não os usa. Os estilos em linha continuam permitidos (o modelo usa quatro `style=`).
  */
 export const SCHOOL_WEBSITE_ENFORCED_CONTENT_SECURITY_POLICY =
   SCHOOL_WEBSITE_CONTENT_SECURITY_POLICY.split("; ")
     .map((entry) => {
       const name = entry.split(" ")[0];
-      if (name === "script-src") return "script-src 'self'";
+      if (name === "script-src") return `script-src 'self' ${CLOUDFLARE_BEACON_SCRIPT}`;
       if (name === "frame-src") return "frame-src 'self'";
       return entry;
     })

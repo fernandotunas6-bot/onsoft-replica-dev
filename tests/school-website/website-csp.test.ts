@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -61,18 +61,19 @@ const directives = (policy: string) =>
   new Map(policy.split("; ").map((entry) => [entry.split(" ")[0], entry] as const));
 
 describe("CSP do website escolar", () => {
-  it("é a do SIGA mais o Google Fonts, e nada mais", () => {
+  it("é a do SIGA mais o Google Fonts e o beacon da Cloudflare, e nada mais", () => {
     const siga = directives(CONTENT_SECURITY_POLICY);
     const website = directives(SCHOOL_WEBSITE_CONTENT_SECURITY_POLICY);
     expect([...website.keys()]).toEqual([...siga.keys()]);
+    // O beacon de métricas que a Cloudflare injecta (análise 23, P3-5).
+    const extras: Record<string, string> = {
+      "script-src": " https://static.cloudflareinsights.com",
+      "style-src": " https://fonts.googleapis.com",
+      "font-src": " https://fonts.gstatic.com",
+      "connect-src": " https://cloudflareinsights.com",
+    };
     for (const [name, entry] of website) {
-      const extra =
-        name === "style-src"
-          ? " https://fonts.googleapis.com"
-          : name === "font-src"
-            ? " https://fonts.gstatic.com"
-            : "";
-      expect(entry, name).toBe(`${siga.get(name)}${extra}`);
+      expect(entry, name).toBe(`${siga.get(name)}${extras[name] ?? ""}`);
     }
   });
 
@@ -116,7 +117,11 @@ describe("CSP do website escolar", () => {
     const report = directives(SCHOOL_WEBSITE_CONTENT_SECURITY_POLICY);
     const enforced = directives(SCHOOL_WEBSITE_ENFORCED_CONTENT_SECURITY_POLICY);
     expect([...enforced.keys()]).toEqual([...report.keys()]);
-    expect(enforced.get("script-src")).toBe("script-src 'self'");
+    // Só o próprio website e o beacon de métricas da Cloudflare (análise 23, P3-5).
+    expect(enforced.get("script-src")).toBe(
+      "script-src 'self' https://static.cloudflareinsights.com",
+    );
+    expect(enforced.get("script-src")).not.toMatch(/unsafe-inline|unsafe-eval|\*/);
     expect(enforced.get("frame-src")).toBe("frame-src 'self'");
     expect(enforced.get("object-src")).toBe("object-src 'none'");
     for (const [name, entry] of enforced) {
@@ -140,12 +145,22 @@ describe("CSP do website escolar", () => {
       expect(html, `${path}: handler em linha`).not.toMatch(/\son[a-z]+\s*=\s*["']/i);
       expect(html, `${path}: javascript:`).not.toMatch(/javascript:/i);
     }
-    // O mesmo para o código que o website carrega (public/_school-website).
-    const dir = resolve(process.cwd(), "public/_school-website");
-    for (const file of readdirSync(dir).filter((name) => /\.(m?js)$/.test(name))) {
-      const code = readFileSync(resolve(dir, file), "utf8");
-      expect(code, file).not.toMatch(/\beval\(|new Function\(|document\.write|javascript:/);
-      expect(code, file).not.toMatch(/\son[a-z]{3,}=["'\\]/);
+    // O mesmo para o código que o website carrega. A fonte versionada é
+    // painel/escolas/src (o build copia-a para public/_school-website, que o git ignora:
+    // ler só a cópia fazia o teste falhar num clone limpo — análise 23, P3-4). Quando a
+    // cópia existe, verifica-se também.
+    const dirs = ["painel/escolas/src", "public/_school-website"]
+      .map((dir) => resolve(process.cwd(), dir))
+      .filter((dir) => existsSync(dir));
+    let checked = 0;
+    for (const dir of dirs) {
+      for (const file of readdirSync(dir).filter((name) => /\.(m?js)$/.test(name))) {
+        const code = readFileSync(resolve(dir, file), "utf8");
+        expect(code, file).not.toMatch(/\beval\(|new Function\(|document\.write|javascript:/);
+        expect(code, file).not.toMatch(/\son[a-z]{3,}=["'\\]/);
+        checked += 1;
+      }
     }
+    expect(checked, "nenhum script do website encontrado").toBeGreaterThan(0);
   });
 });
