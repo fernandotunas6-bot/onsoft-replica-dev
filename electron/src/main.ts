@@ -21,6 +21,7 @@ import {
   session,
   shell,
   type IpcMainInvokeEvent,
+  type WebContents,
 } from "electron";
 import { runCommand, type CommandContext } from "./commands";
 import {
@@ -30,6 +31,7 @@ import {
   isAllowedNavigation,
   isAllowedPopup,
   resolvePortalUrl,
+  resolveSupabaseHost,
 } from "./config";
 import { registerInternalScheme, serveInternalPages } from "./internal-pages";
 import { DB_FILE, LocalDatabase, type LocalDatabaseStatus } from "./local-db";
@@ -41,6 +43,7 @@ import { PortalVault, type DeviceProtection } from "./vault";
 
 const portalUrl = resolvePortalUrl(process.env.SIGA_PORTAL_URL, app.isPackaged);
 const portalOrigin = portalUrl.origin;
+const supabaseHost = resolveSupabaseHost(process.env.SIGA_SUPABASE_HOST, app.isPackaged);
 const OFFLINE_PAGE = join(__dirname, "..", "static", "offline.html");
 
 app.setName("SIGA Plus");
@@ -128,6 +131,24 @@ function openOutside(url: string) {
   }
 }
 
+/**
+ * Navegar e redireccionar passam pela mesma regra (análise 23, P3-2): um 302 do servidor
+ * também muda a página. Só a moldura principal; os iframes (botão do Google, vídeos) não
+ * abrem o navegador.
+ */
+function guardNavigation(contents: WebContents, allowed: (url: string) => boolean) {
+  contents.on("will-navigate", (details) => {
+    if (allowed(details.url)) return;
+    details.preventDefault();
+    openOutside(details.url);
+  });
+  contents.on("will-redirect", (details) => {
+    if (!details.isMainFrame || allowed(details.url)) return;
+    details.preventDefault();
+    openOutside(details.url);
+  });
+}
+
 function createMainWindow() {
   const window = new BrowserWindow({
     title: WINDOW_TITLE,
@@ -174,10 +195,16 @@ function createMainWindow() {
     openOutside(url);
     return { action: "deny" };
   });
-  contents.on("will-navigate", (event, url) => {
-    if (isAllowedNavigation(url, portalOrigin)) return;
-    event.preventDefault();
-    openOutside(url);
+  const allowedHere = (url: string) => isAllowedNavigation(url, portalOrigin, supabaseHost);
+  guardNavigation(contents, allowedHere);
+  // A janela da conta Google segue a mesma regra; o resto abre no navegador do sistema, e
+  // ela não abre janelas suas.
+  contents.on("did-create-window", (child) => {
+    guardNavigation(child.webContents, allowedHere);
+    child.webContents.setWindowOpenHandler(({ url }) => {
+      openOutside(url);
+      return { action: "deny" };
+    });
   });
   contents.on("will-attach-webview", (event) => event.preventDefault());
 

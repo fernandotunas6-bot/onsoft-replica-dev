@@ -60,8 +60,12 @@ ignora esse argumento e corre sempre com a sandbox.
 - `contextIsolation`, `sandbox`, `app.enableSandbox()`, sem Node na página; o preload só
   expõe a ponte se `location.origin` for a do portal, e o processo principal volta a
   confirmar a origem e o frame principal em cada `siga:invoke`.
-- Navegação: só o portal, `accounts.google.com` e `/auth/v1/` do Supabase; tudo o resto
-  abre no navegador do sistema. Janelas novas só para o Google.
+- Navegação e redireccionamentos (moldura principal, também na janela do Google): só o
+  portal, as páginas da conta Google por onde o login passa (`accounts.google.com`,
+  `accounts.youtube.com`, `myaccount.google.com`, `gds.google.com`) e `/auth/v1/` do projecto
+  Supabase do SIGA (`xodgfmxiaunpamctfeea`; `SIGA_SUPABASE_HOST` muda-o só em desenvolvimento).
+  Tudo o resto abre no navegador do sistema. Janelas novas só para o Google, e essas não
+  abrem outras.
 - Permissões do portal: avisos, câmara/microfone (QR e catracas), copiar, ecrã inteiro;
   as outras são recusadas.
 - Catracas e impressoras: só IP privado (10/8, 172.16/12, 192.168/16, fc00::/7), tramas
