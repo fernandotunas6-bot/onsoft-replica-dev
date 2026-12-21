@@ -286,3 +286,15 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/siga/check-schema-contract.mjs
+
+      # Análise 23, P1-1: de 30/10 a 21/12/2026 o ADMIN respondeu 200 com «Supabase em falta»
+      # e nenhuma publicação o acusou. Só GET: lê os scripts do ADMIN no ar e confirma o
+      # endereço do Supabase e a chave publicável (e nenhuma chave secreta). Fica no fim para
+      # não saltar outros passos; o SIGA já está publicado, por isso a vigilância não repete.
+      - name: ADMIN publicado tem a configuração do Supabase
+        if: ${{ !inputs.apps || inputs.apps == 'all' || contains(inputs.apps, 'admin') }}
+        env:
+          ADMIN_URL: ${{ vars.ADMIN_URL || 'https://siga-admin.pages.dev' }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || secrets.SUPABASE_URL || 'https://xodgfmxiaunpamctfeea.supabase.co' }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_NSqtGz5zxP_EngLuNj00Og_y3V4D4td' }}
+        run: node scripts/siga/check-admin-published.mjs

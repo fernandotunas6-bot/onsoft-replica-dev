@@ -1,6 +1,6 @@
 # Vias de publicação do ecossistema SIGA Plus
 
-Actualizado a 21/12/2026 (via 4); restante a 30/10/2026. Cobre a publicação do código (DOC, WEB, ADMIN, PAYFLOW + D1, SIGA)
+Actualizado a 21/12/2026 (via 4 e ADMIN); restante a 30/10/2026. Cobre a publicação do código (DOC, WEB, ADMIN, PAYFLOW + D1, SIGA)
 na Cloudflare e a aplicação de SQL na base de produção (Supabase `Sga`).
 
 ## Resumo
@@ -35,9 +35,20 @@ de `docs/**` ou `*.md`:
    2. pergunta à Cloudflare se o token está activo e tem acesso à conta, e diz em português o
       que corrigir;
    3. instala dependências e corre `scripts/deploy-all.mjs`;
-   4. confirma o DNS e que o SIGA e o PayFlow respondem.
+   4. confirma o DNS e que o SIGA e o PayFlow respondem;
+   5. lê o ADMIN no ar (`scripts/siga/check-admin-published.mjs`, só GET) e confirma que o
+      bundle leva o endereço do Supabase e a chave publicável, e nenhuma chave secreta.
 
 Uma publicação de cada vez, nunca cancelada a meio.
+
+**ADMIN e Supabase (análise 23, P1-1).** O ADMIN é um export estático do Next: o endereço e a
+chave do Supabase entram no bundle durante a construção, a partir de `NEXT_PUBLIC_SUPABASE_*`,
+que a publicação deriva dos `VITE_SUPABASE_*` (`scripts/siga/admin-build-env.mjs`). Sem eles,
+ou com uma chave secreta no lugar da publicável, a publicação recusa o ADMIN antes de
+construir. Entre 30/10 e 21/12/2026 isto não existia e o ADMIN mostrou «Supabase em falta»
+sem nenhum aviso: daí o passo 5, que deixa a execução vermelha se o ADMIN no ar não tiver a
+configuração. Como o SIGA já foi publicado nesse ponto, a vigilância não repete a publicação.
+Ensaio, só de leitura: `node scripts/siga/check-admin-published.mjs https://siga-admin.pages.dev`.
 
 **Segredos obrigatórios** (Settings → Secrets and variables → Actions → _Repository secrets_,
 ou Settings → Environments → `production`; o do ambiente prevalece quando há os dois):
@@ -180,11 +191,13 @@ cegas.
 
 ## Diagnóstico rápido
 
-| Sintoma (log ou issue)                                               | Causa                                                                              | Correcção                                                              |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| «Falta o segredo … no ambiente GitHub 'production'»                  | Segredo apagado, noutro repositório ou no separador errado (Codespaces/Dependabot) | Criar em _Actions_ → Repository secrets (ou Environments → production) |
-| «A Cloudflare não aceita este token» / `Invalid access token [9109]` | Token revogado, expirado, colado com espaços, ou Global API Key                    | Criar um API Token novo e substituí-lo no GitHub                       |
-| «Token activo mas não tem acesso à conta»                            | _Account Resources_ do token sem a conta do SIGA                                   | Editar o token na Cloudflare                                           |
-| Falhou «Verificar antes de publicar»                                 | Testes, tipos ou lint partidos na `main`                                           | Corrigir o código (a vigilância não repete)                            |
-| «PayFlow ou SIGA não respondem»                                      | Publicado, mas o serviço não arranca                                               | Health do PayFlow e logs do Worker na Cloudflare                       |
-| `x-siga-release` diferente da `main` sem issue aberta                | A vigilância ainda não correu                                                      | Correr «Deploy contínuo — vigilância» à mão                            |
+| Sintoma (log ou issue)                                                 | Causa                                                                              | Correcção                                                                            |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| «Falta o segredo … no ambiente GitHub 'production'»                    | Segredo apagado, noutro repositório ou no separador errado (Codespaces/Dependabot) | Criar em _Actions_ → Repository secrets (ou Environments → production)               |
+| «A Cloudflare não aceita este token» / `Invalid access token [9109]`   | Token revogado, expirado, colado com espaços, ou Global API Key                    | Criar um API Token novo e substituí-lo no GitHub                                     |
+| «Token activo mas não tem acesso à conta»                              | _Account Resources_ do token sem a conta do SIGA                                   | Editar o token na Cloudflare                                                         |
+| Falhou «Verificar antes de publicar»                                   | Testes, tipos ou lint partidos na `main`                                           | Corrigir o código (a vigilância não repete)                                          |
+| «PayFlow ou SIGA não respondem»                                        | Publicado, mas o serviço não arranca                                               | Health do PayFlow e logs do Worker na Cloudflare                                     |
+| `x-siga-release` diferente da `main` sem issue aberta                  | A vigilância ainda não correu                                                      | Correr «Deploy contínuo — vigilância» à mão                                          |
+| «ADMIN publicado: o bundle não leva …» (ADMIN com «Supabase em falta») | Construção do ADMIN sem `NEXT_PUBLIC_SUPABASE_*`                                   | Confirmar `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` e republicar `admin` |
+| «o bundle público leva uma chave secreta do Supabase»                  | Chave `sb_secret_…` ou JWT `service_role` no lugar da publicável                   | Rodar a chave na Supabase já; corrigir o segredo; republicar `admin`                 |
