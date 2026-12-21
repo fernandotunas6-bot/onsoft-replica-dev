@@ -17,7 +17,7 @@
 
 **Ecossistema (ler ao abrir):** [docs/agents/ARCHITECTURE_HARMONIZATION.md](docs/agents/ARCHITECTURE_HARMONIZATION.md).
 
-WEB vende (`painel/web`). ADMIN controla (`painel/admin`). SIGA trabalha (raiz). PAYFLOW cobra (`painel/payflow`; **desactivado desde 15/11/2026**, ver `docs/agents/PAYFLOW_INTEGRATION.md`). DOC explica (`painel/docs`). Skill: `siga-ecosystem`.
+WEB vende (`painel/web`). ADMIN controla (`painel/admin`). SIGA trabalha (raiz). PAYFLOW cobra (`painel/payflow`; **desactivado: decidido a 15/11/2026, na produção só desde 21/12/2026 05:45 UTC**, ver `docs/agents/PAYFLOW_INTEGRATION.md`). DOC explica (`painel/docs`). Skill: `siga-ecosystem`.
 
 Handoff e estado dos ciclos: [docs/agents/CONTINUE.md](docs/agents/CONTINUE.md).
 
@@ -50,7 +50,10 @@ No SGA não aplicar migrações Lovable. SQL correcto: `npm run siga:sql`.
 
 **Publicação (deploy):** contínua a cada merge na `main`, com vigilância que repete publicações
 falhadas e abre a issue «Deploy de produção parado». Vias alternativas, segredos e diagnóstico:
-[docs/releases/DEPLOY_VIAS.md](docs/releases/DEPLOY_VIAS.md).
+[docs/releases/DEPLOY_VIAS.md](docs/releases/DEPLOY_VIAS.md). Um commit na `main` não é a
+produção: só escrever «resolvido» ou «desactivado» depois de confirmar a versão no ar
+(`x-siga-release`) ou a data da publicação na Cloudflare — de 22/11 a 21/12/2026 a produção
+ficou parada enquanto os documentos davam as correcções como feitas (análise 23, P1-4).
 
 **Base de dados — ler antes de qualquer SQL:** [docs/agents/DATABASE_RULES.md](docs/agents/DATABASE_RULES.md).
 O Lovable está ligado à base de **produção**: uma migração aprovada corre nas escolas reais.

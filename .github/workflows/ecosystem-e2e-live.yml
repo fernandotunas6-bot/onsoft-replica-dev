@@ -18,7 +18,9 @@ concurrency:
 jobs:
   live:
     name: Ecossistema @live — comercial + matrícula
-    runs-on: ubuntu-latest
+    # ubuntu-24.04 e não ubuntu-latest: o @playwright/test 1.55.1 não instala o Chromium
+    # nem as dependências no Ubuntu 26.04 (análise 23, P1-4). Subir junto com o Playwright.
+    runs-on: ubuntu-24.04
     environment: staging
     env:
       SIGA_E2E_ALLOW_WRITES: "1"

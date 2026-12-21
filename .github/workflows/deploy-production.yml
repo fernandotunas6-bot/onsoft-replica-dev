@@ -135,6 +135,20 @@ jobs:
             echo "::error::A Cloudflare não aceita este token (estado: ${status:-desconhecido}; ${errors:-sem resposta}). Crie um token novo em Cloudflare → My Profile → API Tokens e guarde-o em $where."
             exit 1
           fi
+          # Validade à vista em cada publicação e aviso 14 dias antes (análise 23, P1-4): de
+          # 22/11 a 19/12 a publicação parou com o token recusado e só se soube pela issue.
+          expires="$(printf '%s' "$body" | jq -r '.result.expires_on // empty' 2>/dev/null || true)"
+          if [ -n "$expires" ] && expires_at="$(date -u -d "$expires" +%s 2>/dev/null)"; then
+            days_left=$(( (expires_at - $(date -u +%s)) / 86400 ))
+            echo "O token expira a $expires (faltam $days_left dias)."
+            echo "Token da Cloudflare: expira a $expires (faltam $days_left dias)." >> "$GITHUB_STEP_SUMMARY"
+            if [ "$days_left" -le 14 ]; then
+              echo "::warning::O token da Cloudflare expira a $expires (faltam $days_left dias). Crie um novo e guarde-o em $where antes disso, ou a publicação pára."
+            fi
+          else
+            echo "O token não tem data de expiração na Cloudflare."
+            echo "Token da Cloudflare: sem data de expiração." >> "$GITHUB_STEP_SUMMARY"
+          fi
           account="$(curl -sS --max-time 20 -H "Authorization: Bearer $token" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID" | jq -r '.success' 2>/dev/null || true)"
           if [ "$account" != "true" ]; then
             echo "::error::O token está activo mas não tem acesso à conta CLOUDFLARE_ACCOUNT_ID. Em Account Resources do token, escolha a conta do SIGA."
