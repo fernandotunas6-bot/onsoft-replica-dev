@@ -38,22 +38,25 @@ export function AuthHeroSlides() {
     <div className="relative max-w-xl">
       <div className="grid items-end overflow-hidden py-2">
         {slides.map((s, i) => {
+          // O que sai desvanece em 300 ms e só depois entra o seguinte: com os dois a 700 ms
+          // ao mesmo tempo, os títulos ficavam sobrepostos e ilegíveis (análise 23, P3-7).
           const offset =
             i === index
-              ? "translate-x-0 opacity-100"
+              ? "translate-x-0 opacity-100 duration-700 delay-300"
               : i === (index - 1 + slides.length) % slides.length
-                ? "-translate-x-10 opacity-0"
-                : "translate-x-10 opacity-0";
+                ? "-translate-x-10 opacity-0 duration-300"
+                : "translate-x-10 opacity-0 duration-300";
           return (
             <div
               key={s.title}
               aria-hidden={i !== index}
-              className={`col-start-1 row-start-1 transition-all duration-700 ease-out ${offset}`}
+              className={`col-start-1 row-start-1 transition-all ease-out ${offset}`}
             >
               <p className="text-xs font-medium opacity-80">{s.eyebrow}</p>
-              <h1 className="mt-4 font-display text-[clamp(28px,3vw,44px)] font-semibold leading-[1.12] tracking-tight">
+              {/* h2: o título da página é o do formulário (AuthGate); aqui havia quatro h1. */}
+              <h2 className="mt-4 font-display text-[clamp(28px,3vw,44px)] font-semibold leading-[1.12] tracking-tight">
                 {s.title}
-              </h1>
+              </h2>
               <p className="mt-5 max-w-lg text-sm leading-relaxed opacity-85">{s.text}</p>
             </div>
           );

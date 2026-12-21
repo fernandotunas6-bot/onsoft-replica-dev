@@ -35,7 +35,8 @@ const REVISTAS: Record<string, string> = {
   getFinanceSchemaStatus: "estado do esquema, sem dados",
   completeZoomOAuth: "regresso do OAuth da própria conta",
   listInstalledCapabilities: "integrações activas da escola",
-  listAcademicDirectory: "anos, cursos, classes e turmas",
+  listAcademicDirectory:
+    "anos, cursos, classes e turmas, só com as colunas da colocação em turma (teste abaixo)",
   getTenantForCurrentUser: "a escola da própria conta",
   listCalendarEvents: "calendário da escola",
   getActiveAcademicYear: "ano lectivo em vigor",
@@ -96,5 +97,16 @@ describe("funções do servidor que só verificam a pertença à escola", () => 
       /requireSgaWriterFor\("pessoas"[\s\S]{0,80}"Administrador",\s*"Secretaria",\s*\]/,
     );
     expect(fn).not.toMatch(/resolveSgaMembershipAdmin\(/);
+  });
+
+  // Análise 23, P3-7: com `select("*")`, um aluno ou encarregado recebia a ligação de convite
+  // do grupo de WhatsApp de todas as turmas, o director de turma e o delegado.
+  it("listAcademicDirectory só lê as colunas da colocação em turma", () => {
+    const source = readFileSync("src/features/students/server.ts", "utf8");
+    const start = source.indexOf("export const listAcademicDirectory ");
+    const fn = source.slice(start, source.indexOf("export const ", start + 1));
+    expect(fn).toContain('.from("class_groups")');
+    expect(fn).not.toMatch(/select\("\*/);
+    expect(fn).not.toMatch(/whatsapp|homeroom_teacher_id|delegate_student_id|created_by/);
   });
 });

@@ -736,9 +736,10 @@ export function AuthGate({
             data-auth-motion={modeChanged ? "on" : "off"}
             className="auth-view siga-auth-card w-full max-w-[420px] rounded-2xl border border-border/70 bg-card p-6 sm:p-8"
           >
-            <h2 className="mt-1 font-display text-[24px] font-semibold tracking-tight text-center">
+            {/* O título da página (o painel da marca não aparece no telemóvel). */}
+            <h1 className="mt-1 font-display text-[24px] font-semibold tracking-tight text-center">
               {mode === "signup" ? "Criar conta SIGA Plus" : "Iniciar sessão"}
-            </h2>
+            </h1>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground text-center">
               {mode === "signup"
                 ? "Uma só identidade para todas as escolas a que pertencer."

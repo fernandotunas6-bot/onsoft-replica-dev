@@ -426,6 +426,22 @@ export const sendChatMessage = createServerFn({ method: "POST" })
           fileId: data.attachmentFileId,
         })
       : null;
+    // A mensagem citada tem de ser desta conversa. O ecrã já só mostrava as da conversa,
+    // mas a base guardava qualquer identificador (análise 23, P3-7).
+    let parent: MessageRow | null = null;
+    if (data.replyTo) {
+      const { data: found, error: parentError } = await db
+        .from("siga_chat_messages")
+        .select("id, sender_id, body, deleted_at, created_at")
+        .eq("id", data.replyTo)
+        .eq("conversation_id", data.conversationId)
+        .maybeSingle();
+      if (parentError) {
+        throw publicDatabaseError(parentError, "Não foi possível enviar a mensagem.");
+      }
+      if (!found) throw new Error("A mensagem a que responde não é desta conversa.");
+      parent = found as MessageRow;
+    }
 
     const { data: row, error } = await db
       .from("siga_chat_messages")
@@ -434,7 +450,7 @@ export const sendChatMessage = createServerFn({ method: "POST" })
         school_id: membership.schoolId,
         sender_id: context.userId,
         body: data.body?.trim() ?? "",
-        reply_to: data.replyTo ?? null,
+        reply_to: parent?.id ?? null,
         attachment_file_id: attachment?.id ?? null,
         attachment_file_name: attachment?.name ?? null,
       })
@@ -451,17 +467,12 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       .eq("conversation_id", data.conversationId)
       .eq("user_id", context.userId);
 
-    const names = await loadProfiles(db, [String(row.sender_id)]);
+    const names = await loadProfiles(db, [
+      String(row.sender_id),
+      ...(parent ? [String(parent.sender_id)] : []),
+    ]);
     const replies = new Map<string, MessageRow>();
-    if (row.reply_to) {
-      const { data: parent } = await db
-        .from("siga_chat_messages")
-        .select("id, sender_id, body, deleted_at, created_at")
-        .eq("id", row.reply_to)
-        .eq("conversation_id", data.conversationId)
-        .maybeSingle();
-      if (parent) replies.set(String(parent.id), parent as MessageRow);
-    }
+    if (parent) replies.set(String(parent.id), parent);
     return toMessage(row as MessageRow, context.userId, names, 0, replies);
   });
 
