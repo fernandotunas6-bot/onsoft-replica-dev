@@ -210,6 +210,18 @@ from (values
                  cross join lateral unnest(s.setconfig) as cfg
                  where r.rolname = 'authenticator'
                    and cfg = 'pgrst.db_pre_request=public.siga_api_pre_request')),
+  -- Pacote docs/agents/SIGA_aplicar_papeis_escola_2026-12-21.sql (análise 23, P2-1).
+  ('20261221110000_school_roles_union',
+     coalesce(pg_get_functiondef(to_regprocedure('private.sga_app_role(uuid)'))
+              like '%WHEN ''tesouraria'' THEN 2%', false)
+     and coalesce(pg_get_functiondef(to_regprocedure('public.current_profile_role()'))
+              like '%WHEN ''tesouraria'' THEN 2%', false)
+     and to_regprocedure('private.sga_has_app_role(uuid,text[])') is not null
+     and not exists (
+       select 1 from pg_policies
+       where schemaname = 'public'
+         and coalesce(qual, '') || ' ' || coalesce(with_check, '')
+             ~ 'private\.sga_app_role\([^()]*\) = ANY \(ARRAY\[''Administrador''::text(, ''(Secretaria|Tesouraria|Professor)''::text)*\]\)')),
   ('20261015120000_tenant_billing_profiles',
      to_regclass('public.tenant_billing_profiles') is not null
      and not has_table_privilege('authenticated', 'public.tenant_billing_profiles', 'SELECT'))

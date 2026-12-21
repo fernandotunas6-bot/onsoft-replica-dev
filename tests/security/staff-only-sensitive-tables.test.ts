@@ -233,7 +233,7 @@ describe("tabelas sensíveis: só o pessoal da escola pela API", () => {
       (p) =>
         (p.cmd === "SELECT" || p.cmd === "ALL") &&
         /is_school_member|is_active_member/.test(p.usando) &&
-        !/is_school_office|is_school_admin|sga_app_role|has_permission|auth\.uid|teacher|current_user_can|is_school_finance/.test(
+        !/is_school_office|is_school_admin|sga_app_role|sga_has_app_role|has_permission|auth\.uid|teacher|current_user_can|is_school_finance/.test(
           p.usando,
         ),
     );

@@ -76,6 +76,8 @@ const GUARDAS_REAIS = [
   "is_school_finance",
   "is_school_office",
   "sga_app_role",
+  // Qualquer papel da conta na escola (análise 23, P2-1, 20261221110000_school_roles_union).
+  "sga_has_app_role",
   "sga_file_role",
   "sga_file_can_write_area",
   "uid(",

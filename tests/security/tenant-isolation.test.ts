@@ -46,7 +46,9 @@ function membership(overrides: Partial<SgaMembershipContext> = {}): SgaMembershi
     roleCode: "owner",
     roleName: "Proprietário",
     appRole: "Administrador",
-    allAppRoles: ["Administrador"],
+    // O resolvedor inclui sempre o papel principal em `allAppRoles`; os guardas de escrita
+    // olham para todos os papéis do vínculo (análise 23, P2-1).
+    allAppRoles: [overrides.appRole ?? "Administrador"],
     schoolName: "Colégio A",
     schoolSlug: "colegio-a",
     ...overrides,
