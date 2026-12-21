@@ -120,6 +120,22 @@ A app Tauri (1.x) e as 2.x sem estes comandos continuam com a fila no cofre, com
    primeira chamada, ou criar a sessão no envio da fila. É uma alteração às funções de
    presença (com testes do ciclo de sessões), não só uma descarga.
 
+### Quando a rede volta (21/12/2026)
+
+A sincronização com a base é automática; ninguém precisa de carregar em nada.
+
+| Momento                                    | O que acontece                                                                                                                                                   | Onde                              |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| Evento `online`, entrada, troca de escola  | A fila envia o que está à espera, cada envio com o seu `op_id` (sem duplicados).                                                                                 | `OfflineOutboxSync.tsx`           |
+| De minuto a minuto, enquanto houver fila   | Tenta de novo (cobre a rede local sem Internet, em que o navegador diz «com rede»).                                                                              | `OfflineOutboxSync.tsx`           |
+| Depois de enviar                           | Relê folhas de chamada, aulas do dia (chamada feita/em falta), pauta e espaço pedagógico.                                                                        | `OfflineOutboxSync.tsx`           |
+| Evento `online`                            | Tudo o que se mostrou da cópia local volta já a ler do servidor (o servidor ganha), mesmo que a cópia ainda estivesse «fresca».                                  | `offline-snapshots.ts` (`resync`) |
+| Primeira resposta do servidor sem `online` | Na rede local sem Internet não há evento quando a Internet volta: a primeira resposta verdadeira do servidor faz reler o resto, uma vez.                         | `offline-snapshots.ts`            |
+| Respostas novas                            | Regravam a cópia selada; uma consulta só sai da lista «por reler» com uma resposta do servidor (se a rede «voltar» sem Internet, a próxima volta tenta de novo). | `offline-snapshots.ts`            |
+
+Testes: `tests/electron/offline-outbox-sync.test.tsx` e os dois casos «quando a rede volta»
+de `tests/electron/offline-snapshots.test.ts` (falham sem a correcção).
+
 ### «Preparar para trabalhar sem rede» (21/12/2026)
 
 Botão no cabeçalho do painel do professor, **só na app 2.x com a base local**

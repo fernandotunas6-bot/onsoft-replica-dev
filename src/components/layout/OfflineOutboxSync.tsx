@@ -53,8 +53,11 @@ export function OfflineOutboxSync() {
     const flush = async () => {
       if (!active || navigator.onLine === false) return;
       await flushOutbox(await currentUserId(), readStoredActiveSchool());
-      // O que chegou ao servidor tem de aparecer nos ecrãs.
+      // O que chegou ao servidor tem de aparecer nos ecrãs: folhas de chamada, aulas do
+      // dia (chamada feita/em falta), pauta e espaço pedagógico.
       void queryClient.invalidateQueries({ queryKey: ["attendance-sheet"] });
+      void queryClient.invalidateQueries({ queryKey: ["teacher-attendance-sessions"] });
+      void queryClient.invalidateQueries({ queryKey: ["academic", "assessments"] });
       void queryClient.invalidateQueries({ queryKey: ["academic", "pedagogical-workspace"] });
     };
     void flush();

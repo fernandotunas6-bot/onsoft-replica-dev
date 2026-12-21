@@ -176,6 +176,9 @@ export function startOfflineSnapshots(queryClient: QueryClient, deps: Deps) {
   let fillScheduled = false;
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
+  /** Consultas repostas da cópia: voltam a ler do servidor quando a rede voltar. */
+  const restored = new Map<string, QueryKey>();
+  let resyncPending = false;
 
   const scopeNow = async () => {
     const schoolId = deps.schoolId();
@@ -186,9 +189,12 @@ export function startOfflineSnapshots(queryClient: QueryClient, deps: Deps) {
   const fill = (entries: Map<string, Entry>) => {
     for (const query of queryClient.getQueryCache().getAll()) {
       if (query.state.data !== undefined) continue;
-      const entry = entries.get(hashKey(query.queryKey));
-      if (entry)
-        queryClient.setQueryData(query.queryKey, entry.data, { updatedAt: entry.updatedAt });
+      const hash = hashKey(query.queryKey);
+      const entry = entries.get(hash);
+      if (!entry) continue;
+      queryClient.setQueryData(query.queryKey, entry.data, { updatedAt: entry.updatedAt });
+      restored.set(hash, query.queryKey);
+      resyncPending = true;
     }
   };
 
@@ -252,6 +258,13 @@ export function startOfflineSnapshots(queryClient: QueryClient, deps: Deps) {
       }
       return;
     }
+    // `manual` é a reposição da cópia (setQueryData); sem ele, veio do servidor.
+    if (event.action.type === "success" && !event.action.manual) {
+      restored.delete(hashKey(key));
+      // Rede local sem Internet: quando a Internet volta não há evento `online`. A primeira
+      // resposta do servidor depois de uma reposição faz reler o resto, uma vez.
+      if (resyncPending && online()) resync();
+    }
     if (event.action.type === "success" && online()) {
       // A escola do momento da resposta tem de ser a mesma quando se grava.
       const schoolAtQuery = deps.schoolId();
@@ -262,11 +275,27 @@ export function startOfflineSnapshots(queryClient: QueryClient, deps: Deps) {
     }
   });
 
+  /**
+   * A rede voltou: o que se mostrou da cópia volta já a ler do servidor (o servidor ganha
+   * sempre), sem esperar que fique «velho». As respostas novas regravam a cópia.
+   */
+  const resync = () => {
+    resyncPending = false;
+    // Só sai da lista com uma resposta do servidor: se a rede «voltar» sem Internet, a
+    // próxima volta tenta de novo. Um pedido já em curso não é cancelado.
+    for (const queryKey of restored.values()) {
+      void queryClient.invalidateQueries({ queryKey, exact: true }, { cancelRefetch: false });
+    }
+  };
+  const hasWindow = typeof window !== "undefined";
+  if (hasWindow) window.addEventListener("online", resync);
+
   if (!online()) scheduleRestore();
 
   return () => {
     stopped = true;
     clearTimeout(saveTimer);
     unsubscribe();
+    if (hasWindow) window.removeEventListener("online", resync);
   };
 }

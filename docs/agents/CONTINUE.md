@@ -1,3 +1,10 @@
+> **21/12/2026 — sincronização quando a rede volta:** a fila já enviava no evento `online`;
+> agora também se relê do servidor o que veio da cópia local (no `online` e, na rede local
+> sem Internet, na primeira resposta do servidor), e depois do envio actualizam-se as aulas
+> do dia e a pauta. Publicação: a via 4 (sessão cloud) **não** consegue enviar ficheiros
+> para a Cloudflare (o proxy troca o token temporário de envio, `8000013`); a produção
+> continua em `b581530` até haver token novo no GitHub (#446) ou a via 3.
+
 > **21/12/2026 — «Preparar sem rede» no painel do professor (Desktop 2.x):** botão que
 > prepara **o dia de hoje** (aulas, folhas de chamada, turmas, valor de passagem e
 > calendário) com as funções de servidor existentes e grava na cópia selada. **Não** há

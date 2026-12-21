@@ -1,6 +1,6 @@
 # Vias de publicação do ecossistema SIGA Plus
 
-Actualizado a 30/10/2026. Cobre a publicação do código (DOC, WEB, ADMIN, PAYFLOW + D1, SIGA)
+Actualizado a 21/12/2026 (via 4); restante a 30/10/2026. Cobre a publicação do código (DOC, WEB, ADMIN, PAYFLOW + D1, SIGA)
 na Cloudflare e a aplicação de SQL na base de produção (Supabase `Sga`).
 
 ## Resumo
@@ -11,7 +11,7 @@ na Cloudflare e a aplicação de SQL na base de produção (Supabase `Sga`).
 | Vigilância (watchdog)             | De 2 em 2 horas e no fim de cada publicação     | nada além do `GITHUB_TOKEN`     |
 | 2. «Run workflow» com apps        | Republicar só parte (ex.: `siga,payflow`)       | os mesmos segredos              |
 | 3. Emergência, do computador      | GitHub parado ou sem token                      | `npx wrangler login` + `.env`   |
-| 4. Sessão do Claude Code na cloud | Só se configurada (não está)                    | rede + segredos do ambiente     |
+| 4. Sessão do Claude Code na cloud | Só verificações: não envia ficheiros (21/12)    | conector Cloudflare da sessão   |
 | 5. Cloudflare Workers Builds      | Alternativa ao GitHub Actions (não configurada) | ligação Git na Cloudflare       |
 | Base de dados                     | Sempre manual e revista                         | SQL Editor ou conector Supabase |
 
@@ -127,17 +127,27 @@ SIGA_DEPLOY_AUTH=wrangler-login SIGA_DEPLOY_APPS=siga,payflow node scripts/deplo
 `SIGA_DEPLOY_AUTH=wrangler-login` tira do ambiente do wrangler qualquer token antigo e é
 recusado dentro do GitHub Actions.
 
-## 4. Sessões do Claude Code na cloud (não configurada)
+## 4. Sessões do Claude Code na cloud (não serve para publicar)
 
-Hoje as sessões não chegam à Cloudflare: a política de rede bloqueia `api.cloudflare.com` e não
-há token no ambiente. Para as habilitar como via de emergência:
+Ensaiada a 21/12/2026. Uma sessão com o **conector Cloudflare** chega à API da conta: o
+proxy da sessão põe a credencial em cada pedido a `api.cloudflare.com` (lê Workers, Pages,
+domínios e bindings). **Mas não consegue publicar:** o envio de ficheiros estáticos do Pages
+(DOC, WEB, ADMIN) e dos _assets_ dos Workers (SIGA, PayFlow) usa um segundo token, temporário,
+que a Cloudflare devolve, e o proxy substitui-o também pela credencial da sessão. A Cloudflare
+responde `Authorization failed [code: 8000013]` em `/pages/assets/check-missing` e nada é
+publicado (a tentativa falha antes de criar qualquer versão).
 
-- no ambiente cloud, permitir `api.cloudflare.com` (Network access);
-- guardar `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` e as chaves do Supabase como segredos
-  do ambiente;
-- usar o mesmo comando da via 3, sem `SIGA_DEPLOY_AUTH`.
+O que a sessão consegue fazer, e é útil antes de publicar por outra via:
 
-Recomendado só para emergências: o caminho normal continua a ser a via 1.
+- correr as verificações do CI numa cópia limpa da `main` (`git worktree add --detach`);
+- conferir no bundle que está no ar os valores públicos de build (ex.:
+  `VITE_HCAPTCHA_SITE_KEY`) e, por uma tentativa de entrada com um e-mail inexistente, se o
+  Supabase exige captcha (`invalid_credentials` = não exige);
+- confirmar pela API que domínios servem que Worker e que versão está no ar.
+
+Para publicar, use a via 1 (token novo no GitHub) ou a via 3. Se um dia a sessão tiver um
+`CLOUDFLARE_API_TOKEN` próprio como segredo do ambiente, em vez do conector, nunca dê valores
+fictícios aos segredos do `deploy-cf.mjs`: gravá-los-ia por cima dos verdadeiros.
 
 ## 5. Cloudflare Workers Builds (alternativa, não configurada)
 

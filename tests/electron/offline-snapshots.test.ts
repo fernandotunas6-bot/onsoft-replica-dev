@@ -250,6 +250,60 @@ describe("sem rede: repõe", () => {
     stop();
   });
 
+  it("quando a rede volta, o que veio da cópia volta a ler do servidor", async () => {
+    // Na app a cópia de 1 min ainda estaria «fresca» (5 min): sem isto ficava no ecrã.
+    vi.stubGlobal("window", new EventTarget());
+    try {
+      seed();
+      online = false;
+      onlineManager.setOnline(false);
+      const client = new QueryClient({ defaultOptions: { queries: { staleTime: 5 * 60_000 } } });
+      const stop = start(client);
+      observe(client).unsubscribe();
+      await settle();
+      expect(client.getQueryData(sheetKey)).toEqual(sheet);
+      expect(client.getQueryState(sheetKey)?.isInvalidated).toBe(false);
+
+      online = true;
+      onlineManager.setOnline(true);
+      window.dispatchEvent(new Event("online"));
+      await settle();
+      expect(client.getQueryState(sheetKey)?.isInvalidated).toBe(true);
+
+      const fromServer = { ...sheet, students: [] };
+      const observer = new QueryObserver(client, {
+        queryKey: sheetKey,
+        queryFn: async () => fromServer,
+      });
+      const unsubscribe = observer.subscribe(() => undefined);
+      await settle();
+      expect(observer.getCurrentResult().data).toEqual(fromServer);
+      unsubscribe();
+      stop();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("rede local sem Internet: a primeira resposta do servidor faz reler o resto", async () => {
+    seed();
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: 5 * 60_000 } } });
+    const stop = start(client);
+    const { unsubscribe } = observe(client);
+    await settle();
+    expect(client.getQueryData(sheetKey)).toEqual(sheet);
+    unsubscribe();
+
+    // A Internet volta sem evento `online`: outra consulta de trabalho chega do servidor.
+    await client.fetchQuery({
+      queryKey: ["teacher-attendance-sessions", "2026-12-21"],
+      queryFn: async () => [],
+    });
+    await settle();
+    expect(client.getQueryState(sheetKey)?.isInvalidated).toBe(true);
+    stop();
+  });
+
   it("sem sessão não repõe nada", async () => {
     seed();
     actor = null;
