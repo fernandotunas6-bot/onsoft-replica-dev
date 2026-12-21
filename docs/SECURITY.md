@@ -142,6 +142,16 @@
   P2-5). Excepção: o DOC, cujo `vitepress` 1.6.4 (último estável) traz o vite 5; a crítica
   dele só existe com o servidor de desenvolvimento exposto na rede (`vitepress dev` ouve em
   `localhost`) e a produção é HTML estático. Tirar a excepção quando o vitepress 2 for estável.
+- **Acções do GitHub fixadas por SHA** (análise 22, P2-2; análise 23, P3-7). Cada `uses:` aponta
+  para o commit que a etiqueta tinha a 21/12/2026, com a versão em comentário
+  (`actions/checkout@<sha> # v4.4.0`); `tests/security/workflow-action-pins.test.ts` recusa
+  etiquetas soltas. Para actualizar: `git ls-remote https://github.com/<dono>/<acção>` e trocar
+  o SHA e o comentário (numa etiqueta anotada, o commit é a linha `^{}`). O `rust-toolchain`
+  leva `toolchain: stable` explícito, porque a referência deixou de dizer a toolchain.
+  **Pendente:** as versões fixadas correm em Node 20, que o GitHub descontinuou (o runner
+  corre-as em Node 24). Subir para as majors em Node 24 (checkout v5+, setup-node v5+,
+  upload-artifact v5+) muda comportamento (credenciais do checkout, cache automática do
+  setup-node) e tem de ser validado workflow a workflow, a começar pelo CI.
 - O PayFlow fixa a `compatibility_date` do Worker (`painel/payflow/vite.config.ts`): sem ela,
   cada subida do plugin da Cloudflare mudava o runtime da produção para a data do workerd
   instalado.
