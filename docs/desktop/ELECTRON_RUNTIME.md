@@ -146,11 +146,21 @@ No SIGA web, tudo passa por `src/lib/desktop-runtime.ts`:
 Assinatura (segredos opcionais do repositório):
 
 - Windows: `WIN_CSC_LINK` (certificado .pfx em base64) e `WIN_CSC_KEY_PASSWORD`. Sem eles o
-  instalador sai sem assinatura e o SmartScreen avisa.
+  instalador sai sem assinatura, o SmartScreen avisa e o actualizador não confere quem
+  assinou. Com eles, o editor é o nome (CN) do certificado: a partir dessa versão o posto só
+  aceita actualizações assinadas com o mesmo nome, por isso o certificado renova-se com o
+  mesmo nome e não se volta a publicar sem assinatura. Não fixar `publisherName` no
+  `electron-builder.yml`: sem certificado, cada posto recusava a versão seguinte (análise 23,
+  P2-3).
 - macOS: `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD` (Developer ID Application) e, para
   notarização, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`. Sem eles a app
   é assinada ad hoc: abre com clique direito → Abrir, e a **actualização automática no
   macOS não funciona** (o Squirrel.Mac exige assinatura). No Windows e no Linux funciona.
+
+A actualização confia na release do GitHub: o `latest.yml` e o instalador vêm do mesmo
+sítio, e não há chave própria como o minisign da 1.x. Quem consegue publicar uma release no
+repositório publica uma actualização para todos os postos; por isso as releases saem só do
+workflow, e o certificado do Windows (e o da Apple) deve existir antes da primeira 2.x.
 
 `electron-ci.yml` corre tipos, testes, build e um pacote Linux em cada PR que toque em
 `electron/`, `desktop/local-db/` ou `src/lib/desktop-runtime.ts`.
