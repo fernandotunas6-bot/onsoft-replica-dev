@@ -45,11 +45,9 @@ jobs:
       - name: Instalar dependências
         run: bun install --frozen-lockfile
 
-      # GHSA-2756-j7rr-9464 (unzipper ≤ 0.12.4, Zip Slip em `Extract`): o exceljs 4.4.0 prende
-      # `unzipper@^0.10.11` e só usa `Parse` no leitor em fluxo; nem ele nem o SIGA chamam
-      # `Extract`, e o Worker não tem disco. O 0.12.5 parte a construção do Worker (importa
-      # @aws-sdk/client-s3). Tirar o --ignore quando o exceljs aceitar unzipper ≥ 0.12.5
-      # (docs/SECURITY.md, secção 5; análise 23, P2-5).
+      # Excepção aceite (docs/SECURITY.md §5): GHSA-2756-j7rr-9464 (unzipper, via exceljs) só
+      # afecta a extracção de zips para o disco, que o SIGA não faz; a versão corrigida
+      # (0.12.5) puxa o @aws-sdk/client-s3 e parte o build do servidor.
       - name: Auditoria de segurança
         run: |
           mkdir -p reports/security

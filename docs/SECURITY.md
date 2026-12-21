@@ -125,14 +125,21 @@
 ## 5. Automação em CI
 
 - **`bun audit --audit-level=high`** em cada push e pull request: o build falha se entrar um pacote com vulnerabilidade alta/crítica.
+- **Excepções aceites** (cada uma com o identificador exacto no CI e em `check:security`):
+  - `GHSA-2756-j7rr-9464` — `unzipper` 0.10.x, via `exceljs`: _Zip Slip_ ao extrair para o
+    disco (`Extract`). O SIGA só lê Excel com `xlsx.load` (JSZip), nunca extrai zips e o
+    servidor corre em Workers, sem disco. A versão corrigida (0.12.5) importa
+    `@aws-sdk/client-s3` e parte o build do servidor. Rever quando o `exceljs` subir o
+    `unzipper` (21/12/2026).
+- **Correcções de 21/12/2026** (overrides na raiz, só versões com mais de 24 h): `vite` 8.2.6,
+  `cross-spawn` 7.1.2, `dompurify` 3.5.1, `ws` 8.23.4, `websocket-driver` 0.8.3; no
+  `painel/web` `react-router` 7.18.8 e `vite` 7.3.8; no template `desktop/` `vite` 8.3.8 e
+  `cross-spawn` 7.1.2. No `painel/admin`, `next` 16.5.3; no `painel/payflow`,
+  `react-server-dom-webpack` 19.2.9, `next` 16.5.3, `vite` 8.2.6, `@cloudflare/vite-plugin`
+  1.72.3 e `wrangler` 4.175.0 (locks refeitos com `npm … --before=<agora − 24 h>`, porque o
+  npm não lê o `bunfig.toml`).
 - **Scan semanal agendado** (segundas, 04:00 UTC): repete a auditoria de dependências, gera `reports/security/*` e publica como artefacto; falha se surgirem novos problemas.
 - Relatórios anteriores ficam disponíveis nos artefactos de cada execução.
-- **Aviso aceite, com prazo:** `GHSA-2756-j7rr-9464` (unzipper ≤ 0.12.4, Zip Slip ao extrair
-  ficheiros). Chega pelo `exceljs` 4.4.0, que prende `unzipper@^0.10.11` e só o usa no leitor
-  em fluxo (`Parse`); nem o exceljs nem o SIGA chamam `Extract`, e o Worker não tem disco. O
-  unzipper 0.12.5 parte a construção do Worker (importa `@aws-sdk/client-s3`), por isso o CI e
-  `npm run check:security` ignoram só este GHSA. Tirar o `--ignore` quando o exceljs aceitar
-  unzipper ≥ 0.12.5 (análise 23, P2-5).
 - O servidor de desenvolvimento ouve só em `localhost` (`vite.config.ts`); `npm run dev:lan`
   abre-o à rede local, quando for preciso testar noutro aparelho.
 - **Painéis (`npm audit --audit-level=high`) com as dependências de desenvolvimento.** No
