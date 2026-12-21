@@ -1,7 +1,10 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
 /**
- * Cache local mínima enquanto não existir SQLite cifrado com chave por actor.
+ * Cache local mínima (localStorage) para a app Tauri e o navegador, que não têm base
+ * cifrada. No SIGA Desktop 2.x (Electron) as consultas de trabalho — com dados pessoais —
+ * vão para a base local, seladas com o PIN: ver `offline-snapshots.ts`. Esta cache
+ * continua a guardar só anos e períodos.
  *
  * Não persistir objectos de configuração escolar (IBAN, NIF, preferências e dados
  * fiscais), calendário (descrições privadas) ou salas/turmas no localStorage.

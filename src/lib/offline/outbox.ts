@@ -33,6 +33,8 @@ export type OutboxItem = {
   userId: string;
   /** Escola de origem; ausente apenas nas entradas legadas. */
   schoolId?: string;
+  /** Posto de origem (base local do SIGA Desktop 2.x); segue para o recibo do servidor. */
+  deviceId?: string;
   /** Texto para o professor reconhecer o envio («Chamada 7ª A, 06/10»). */
   label: string;
   variables: unknown;
@@ -48,6 +50,8 @@ export type OutboxItem = {
 export type OutboxStorage = {
   load(): Promise<OutboxItem[]>;
   save(items: OutboxItem[]): Promise<void>;
+  /** Tamanho máximo da fila; por omissão o do cofre (`OUTBOX_MAX_BYTES`). */
+  maxBytes?: number;
 };
 
 type Sender = (variables: unknown) => Promise<unknown>;
@@ -73,7 +77,10 @@ const RECEIPT_IN_PROGRESS = /ainda está a ser gravado no servidor/;
 /** O op_id é o id do envio, se for um UUID (o servidor só aceita esses). */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function receiptFields(item: OutboxItem) {
-  return UUID.test(item.id) ? { offlineOpId: item.id } : {};
+  if (!UUID.test(item.id)) return {};
+  return item.deviceId
+    ? { offlineOpId: item.id, offlineDeviceId: item.deviceId }
+    : { offlineOpId: item.id };
 }
 
 /** A resposta pode ter-se perdido depois de o servidor concluir o lançamento. */
@@ -81,6 +88,8 @@ export const OUTBOX_UNCERTAIN_MESSAGE =
   "Não foi possível confirmar se o servidor já guardou esta operação. Não reenvie nem descarte antes de a secretaria confirmar o estado no SIGA.";
 
 let storage: OutboxStorage | null = null;
+/** Posto que lança, quando o armazenamento o conhece (base local). */
+let deviceId: string | null = null;
 let items: OutboxItem[] = [];
 let flushing: Promise<void> | null = null;
 /** Serializa persistências para impedir que dois lançamentos concorrentes se percam. */
@@ -92,8 +101,11 @@ function emit() {
   for (const listener of listeners) listener();
 }
 
-/** Liga a fila a um armazenamento (o cofre do posto) e carrega o que lá ficou. */
-export async function enableOutbox(next: OutboxStorage) {
+/**
+ * Liga a fila a um armazenamento (o cofre do posto, ou a base local do SIGA Desktop
+ * 2.x) e carrega o que lá ficou. `deviceId` identifica o posto nos lançamentos novos.
+ */
+export async function enableOutbox(next: OutboxStorage, options: { deviceId?: string } = {}) {
   // Só activar depois de ler o cofre: nunca sobrescrever uma fila persistida
   // com uma fila vazia quando o carregamento falha.
   await persistenceQueue;
@@ -114,6 +126,7 @@ export async function enableOutbox(next: OutboxStorage) {
     await next.save(recovered);
   }
   storage = next;
+  deviceId = options.deviceId ?? null;
   items = recovered;
   emit();
 }
@@ -171,7 +184,8 @@ export function isOutboxEnabled() {
 
 async function persist(next: OutboxItem[]) {
   if (!storage) throw new Error("A fila de envio sem rede não está disponível.");
-  if (new TextEncoder().encode(JSON.stringify(next)).length > OUTBOX_MAX_BYTES) {
+  const limit = storage.maxBytes ?? OUTBOX_MAX_BYTES;
+  if (new TextEncoder().encode(JSON.stringify(next)).length > limit) {
     throw new Error(
       "Há demasiadas alterações por enviar para guardar neste computador. Ligue-se à Internet para as enviar.",
     );
@@ -248,6 +262,7 @@ export async function sendOrQueue(
     kind,
     userId: meta.userId,
     schoolId: meta.schoolId,
+    ...(deviceId ? { deviceId } : {}),
     label: meta.label,
     variables,
     createdAt: new Date().toISOString(),
@@ -433,6 +448,7 @@ export function useOutbox() {
 /** Só para testes. */
 export function resetOutboxForTests(nextSenders: Record<OutboxKind, Sender> = SENDERS) {
   storage = null;
+  deviceId = null;
   items = [];
   flushing = null;
   persistenceQueue = Promise.resolve();

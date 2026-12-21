@@ -53,7 +53,16 @@ SQLite normal no posto. Apenas ensaios em `:memory:` usam SQLite normal.
 - Payload e cursores deverão permanecer cifrados em disco; a própria base
   terá obrigatoriamente cifragem SQLCipher quando activada.
 
-**Estado:** migração v1 e testes disponíveis; motor SQLCipher, key management,
+**Actualização 21/12/2026 — SIGA Desktop 2.x (Electron):** a base SQLCipher está activa
+(`electron/src/local-db.ts`) e no esquema **v2** (`desktop/local-db/0002_sync_store.sql`):
+fila de envio, cópias de trabalho e UUID do posto, com os dados selados por subchave do
+cofre (PIN). A v2 retira as tabelas-esboço da v1 só se estiverem vazias (nunca foram
+preenchidas). Os pontos 1–4 acima estão cumpridos no Electron; o 5 depende do login online
+e da validade de 7 dias das cópias; o 7 está nos recibos `op_id` da produção. Detalhe:
+[ELECTRON_RUNTIME.md](ELECTRON_RUNTIME.md) e [OFFLINE_SYNC_CONTRACT.md](OFFLINE_SYNC_CONTRACT.md).
+A app Tauri (1.x) continua sem base local.
+
+**Estado (1.x, 25/10):** migração v1 e testes disponíveis; motor SQLCipher, key management,
 autenticação offline, bootstrap e sincronização ainda por implementar.
 
 ## Diagnóstico Tauri integrado na pré-visualização

@@ -12,7 +12,6 @@ import { join } from "node:path";
 import { app } from "electron";
 import { autoUpdater } from "electron-updater";
 import { CommandError } from "./validation";
-import type { PortalVault } from "./vault";
 
 export type AppUpdate = {
   configured: boolean;
@@ -72,11 +71,12 @@ export async function checkAppUpdate(): Promise<AppUpdate> {
   };
 }
 
-export async function installAppUpdate(vault: PortalVault): Promise<void> {
+/** `ensureSafe` recusa com lançamentos por enviar ou cofre fechado (`ensureUpdateSafe`). */
+export async function installAppUpdate(ensureSafe: () => void): Promise<void> {
   if (!updatesConfigured()) {
     throw new CommandError("As actualizações automáticas não estão configuradas nesta versão.");
   }
-  vault.ensureUpdateSafe();
+  ensureSafe();
   prepare();
   const result = await autoUpdater.checkForUpdates().catch((error: Error) => {
     throw new CommandError(`Não foi possível verificar se há versão nova: ${error.message}`);
@@ -90,6 +90,6 @@ export async function installAppUpdate(vault: PortalVault): Promise<void> {
     );
   }
   // Revalidar depois da descarga, imediatamente antes de instalar.
-  vault.ensureUpdateSafe();
+  ensureSafe();
   setImmediate(() => autoUpdater.quitAndInstall(false, true));
 }

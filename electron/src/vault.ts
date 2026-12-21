@@ -19,6 +19,7 @@
 import {
   createCipheriv,
   createDecipheriv,
+  hkdfSync,
   randomBytes,
   scrypt as scryptCallback,
 } from "node:crypto";
@@ -184,6 +185,17 @@ export class PortalVault {
       opened.entries.set(valid, previous);
       throw error;
     }
+  }
+
+  /**
+   * Subchaves para a base local (`sync-store.ts`): cifra e HMAC, derivadas por HKDF da
+   * chave do PIN. Só com o cofre aberto; o PIN nunca sai daqui. Quem as recebe limpa-as.
+   */
+  syncKeys(): { enc: Buffer; mac: Buffer } {
+    const opened = this.requireOpen();
+    const derive = (info: string) =>
+      Buffer.from(hkdfSync("sha256", opened.key, opened.salt, `siga-sync/1/${info}`, 32));
+    return { enc: derive("enc"), mac: derive("mac") };
   }
 
   /**

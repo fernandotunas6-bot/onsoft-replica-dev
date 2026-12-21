@@ -8,8 +8,9 @@ import { hardwareBridgeRequest, printThermalReceipt, pulseTurnstileRelay } from 
 import { openPayflow } from "./internal-pages";
 import type { LocalDatabaseStatus } from "./local-db";
 import type { PortalStore } from "./store";
+import type { SyncStore } from "./sync-store";
 import { checkAppUpdate, installAppUpdate } from "./updates";
-import { externalUrl, notificationText, zoomFactor } from "./validation";
+import { CommandError, externalUrl, notificationText, zoomFactor } from "./validation";
 import type { PortalVault } from "./vault";
 
 export type CommandContext = {
@@ -17,6 +18,10 @@ export type CommandContext = {
   store: PortalStore;
   vault: PortalVault;
   localDatabase: () => LocalDatabaseStatus;
+  /** Fila e cópias na base local; lança o erro da base quando não abre. */
+  sync: () => SyncStore;
+  /** Se o ficheiro da base local existe (mesmo que agora não abra). */
+  localDatabaseExists: () => boolean;
   allowLocalPayflow: boolean;
 };
 
@@ -49,10 +54,26 @@ export const COMMANDS: Readonly<Record<string, Handler>> = Object.freeze({
   portal_vault_get: (args, ctx) => ctx.vault.get(args.key),
   portal_vault_set: (args, ctx) => ctx.vault.set(args.key, args.value),
   portal_vault_remove: (args, ctx) => ctx.vault.remove(args.key),
-  portal_vault_reset: (_args, ctx) => ctx.vault.reset(),
+  portal_vault_reset: (_args, ctx) => {
+    // A fila e as cópias da base local estavam seladas com a chave deste cofre: com o
+    // cofre novo não se voltam a ler. Saem antes dele; se não saírem, o cofre fica.
+    if (ctx.localDatabaseExists()) ctx.sync().clearSealed();
+    ctx.vault.reset();
+  },
 
   check_app_update: () => checkAppUpdate(),
-  install_app_update: (_args, ctx) => installAppUpdate(ctx.vault),
+  install_app_update: (_args, ctx) => installAppUpdate(() => ensureUpdateSafe(ctx)),
+
+  // Modo offline (base local v2): só operações com finalidade, nunca SQL.
+  sync_status: (_args, ctx) => {
+    const sync = ctx.sync();
+    return { available: true, deviceId: sync.deviceId(), outboxCount: sync.outboxCount() };
+  },
+  sync_outbox_load: (_args, ctx) => ctx.sync().outboxLoad(),
+  sync_outbox_save: (args, ctx) => ctx.sync().outboxSave(args),
+  sync_snapshot_get: (args, ctx) => ctx.sync().snapshotGet(args),
+  sync_snapshot_put: (args, ctx) => ctx.sync().snapshotPut(args),
+  sync_snapshot_clear: (args, ctx) => ctx.sync().snapshotClear(args),
 
   open_payflow: (args, ctx) => openPayflow(args, ctx.allowLocalPayflow),
 
@@ -68,6 +89,28 @@ export const COMMANDS: Readonly<Record<string, Handler>> = Object.freeze({
   },
   local_db_status: (_args, ctx) => ctx.localDatabase(),
 });
+
+/**
+ * Antes de instalar uma versão nova: cofre aberto e sem lançamentos, nem no cofre nem
+ * na base local. Se a base existe mas não abre, não se sabe o que lá está: recusa.
+ */
+export function ensureUpdateSafe(ctx: CommandContext): void {
+  ctx.vault.ensureUpdateSafe();
+  if (!ctx.localDatabaseExists()) return;
+  let pending: number;
+  try {
+    pending = ctx.sync().outboxCount();
+  } catch {
+    throw new CommandError(
+      "Não foi possível ler a fila deste computador. Peça assistência antes de actualizar.",
+    );
+  }
+  if (pending > 0) {
+    throw new CommandError(
+      "Existem lançamentos por enviar neste computador. Verifique-os no SIGA antes de actualizar.",
+    );
+  }
+}
 
 export type CommandResult = { ok: true; value: unknown } | { ok: false; error: string };
 

@@ -2,8 +2,15 @@ import type { QueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
 import { readStoredActiveSchool } from "@/features/auth/active-school";
 import { desktopVault, isDesktopSessionRuntime } from "@/lib/desktop-session-vault";
-import { enableOutbox, vaultOutboxStorage } from "@/lib/offline/outbox";
+import {
+  localSyncOutboxStorage,
+  localSyncStatus,
+  moveVaultOutboxToLocal,
+} from "@/lib/offline/local-sync-store";
+import { enableOutbox, vaultOutboxStorage, type OutboxStorage } from "@/lib/offline/outbox";
 import { persistOfflineQueries, restoreOfflineQueries } from "@/lib/offline/offline-queries";
+import { startOfflineSnapshots } from "@/lib/offline/offline-snapshots";
+import { currentUserId } from "@/lib/offline/outbox-session";
 
 /**
  * Páginas de trabalho que a app desktop prepara para abrir sem rede: início, área
@@ -21,7 +28,9 @@ type ChunkLoader = {
  *  - o Service Worker passa a guardar as páginas e pré-carrega as de trabalho;
  *  - o código JavaScript dessas páginas é carregado já, para abrirem sem rede;
  *  - as consultas da instituição ficam guardadas e repõem-se se a app abrir sem rede;
- *  - a fila de envio liga-se ao cofre quando o PIN o abre.
+ *    com a base local (2.x), também as de trabalho (`offline-snapshots.ts`), seladas;
+ *  - a fila de envio liga-se quando o PIN abre o cofre: na base local do SIGA Desktop
+ *    2.x (Electron), ou no próprio cofre (app Tauri e versões sem a base local).
  */
 export function startDesktopOffline(queryClient: QueryClient, router?: ChunkLoader) {
   if (!isDesktopSessionRuntime()) return () => undefined;
@@ -33,8 +42,20 @@ export function startDesktopOffline(queryClient: QueryClient, router?: ChunkLoad
   if (!online) restoreOfflineQueries(queryClient, readStoredActiveSchool());
   const stopPersisting = persistOfflineQueries(queryClient, readStoredActiveSchool);
 
+  let stopSnapshots: () => void = () => undefined;
+  let stopped = false;
   void desktopVault()
-    .then((vault) => enableOutbox(vaultOutboxStorage(vault)))
+    .then(async (vault) => {
+      // A cópia de trabalho só existe com a base local cifrada (nunca no localStorage),
+      // e não depende da fila: se esta falhar ao abrir, ler sem rede continua possível.
+      if (!stopped && (await localSyncStatus())) {
+        stopSnapshots = startOfflineSnapshots(queryClient, {
+          schoolId: readStoredActiveSchool,
+          actorId: currentUserId,
+        });
+      }
+      await openOutbox(vaultOutboxStorage(vault));
+    })
     .catch((error) => {
       // A fila no cofre NÃO foi recuperada: não fingir que está vazia.
       toast.error("Não foi possível abrir a fila offline do computador.", {
@@ -44,7 +65,24 @@ export function startDesktopOffline(queryClient: QueryClient, router?: ChunkLoad
       });
     });
 
-  return stopPersisting;
+  return () => {
+    stopped = true;
+    stopPersisting();
+    stopSnapshots();
+  };
+}
+
+/**
+ * Escolhe onde vive a fila. Com a base local, a fila que estava no cofre passa para lá
+ * primeiro (sem perdas: ver `moveVaultOutboxToLocal`). Se a passagem ou a leitura
+ * falharem, o erro sobe: falhar fechado, nunca abrir uma fila vazia por cima.
+ */
+export async function openOutbox(vaultStorage: OutboxStorage) {
+  const local = await localSyncStatus();
+  if (!local) return enableOutbox(vaultStorage);
+  const localQueue = localSyncOutboxStorage();
+  await moveVaultOutboxToLocal(vaultStorage, localQueue);
+  return enableOutbox(localQueue, { deviceId: local.deviceId });
 }
 
 /**

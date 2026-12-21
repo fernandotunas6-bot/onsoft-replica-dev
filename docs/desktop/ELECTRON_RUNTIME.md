@@ -29,6 +29,7 @@ do utilizador, e as regras RLS da produção continuam a decidir o que cada um p
 | `src/store.ts`          | Definições do posto (`siga-portal.json`: 64 KiB, 256 chaves).                            |
 | `src/vault.ts`          | Cofre com PIN (`siga-portal.vault`).                                                     |
 | `src/local-db.ts`       | Base local SQLCipher (`siga-local.db` + `siga-local.key`).                               |
+| `src/sync-store.ts`     | Fila de envio e cópias de trabalho na base local, seladas com subchave do cofre (PIN).   |
 | `src/hardware.ts`       | TCP para catracas (4370) e impressoras (9100); pedidos ao daemon local.                  |
 | `src/internal-pages.ts` | Esquema `sigapage://` (páginas internas com CSP) e janela do PayFlow.                    |
 | `src/updates.ts`        | electron-updater (GitHub), bloqueado com gravações por enviar.                           |
@@ -93,13 +94,23 @@ protegida pelo sistema; sem essa protecção a base não abre (falha fechada). A
 vêm de `desktop/local-db/*.sql` (as mesmas da fundação 1.x) em transacção `IMMEDIATE`; uma
 base de versão mais nova é recusada. O comando `local_db_status` diz se está pronta.
 
+Desde 21/12 a base está no esquema **v2** (`0002_sync_store.sql`): `sync_device` (UUID do
+posto), `sync_outbox` (fila de envio) e `sync_snapshots` (cópias de trabalho). Os dados
+escolares entram selados com AES-256-GCM por uma subchave HKDF do cofre: sem o PIN, nem
+quem tenha a base e a chave do sistema os lê. O AAD liga cada envelope à escola, à pessoa
+e ao envio ou conjunto. A origem e os dados de um envio guardado não mudam (gatilho na
+base e HMAC). A v2 retira as tabelas-esboço da v1 só se estiverem vazias. «Esqueci o PIN»
+apaga a fila e as cópias, que deixariam de se poder abrir.
+
 ## Comandos
 
 Os mesmos da 1.x: `get_system_info`, `open_external_url`, `hardware_bridge_request`,
 `pulse_turnstile_relay`, `print_thermal_receipt_native`, `portal_store_get|set|delete`,
 `portal_vault_exists|unlock|lock|reset|get|set|delete`, `check_app_update`,
 `install_app_update`, `open_payflow`. Novos na 2.x: `desktop_notify`, `set_zoom`,
-`local_db_status`.
+`local_db_status` e, para o modo offline, `sync_status`, `sync_outbox_load|save` e
+`sync_snapshot_get|put|clear` (operações com finalidade; o portal nunca envia SQL).
+`install_app_update` recusa também com lançamentos na base local ou base que não abre.
 
 No SIGA web, tudo passa por `src/lib/desktop-runtime.ts`:
 
@@ -158,11 +169,11 @@ do portal. A publicação estava parada (issue #446, token da Cloudflare).
 
 ## Fases seguintes
 
-1. **Organização dos módulos** (fase 2): grupos com submenus e painel inicial com
-   indicadores e gráficos, dentro do contrato visual (`docs/design/VISUAL_MASTER_2026.md`),
-   sem segunda sidebar e sem mudar a identidade do SIGA Plus.
-2. **Offline integral com a base online** (fase 3), no modelo KanGest ↔ Livraria: dados da
-   escola, do papel e do posto descarregados para a base SQLCipher; fila local de gravações;
-   envio por lotes idempotentes, com a sessão do utilizador e RLS na produção. Exige
-   endpoints e migrações novas: só com aprovação do proprietário e seguindo
-   `docs/agents/DATABASE_RULES.md`. Contrato de partida: `OFFLINE_SYNC_CONTRACT.md`.
+1. **Organização dos módulos** (fase 2, feita a 20/12): área própria de Recursos Humanos e
+   Relatório geral por período (`docs/agents/CONTINUE.md`).
+2. **Offline integral com a base online** (fase 3), no modelo KanGest ↔ Livraria. **Feito a
+   21/12, sem tocar na produção:** fila na base local (sem o limite de 60 KiB do cofre),
+   posto identificado em cada envio, cópia de trabalho selada para abrir a chamada e as
+   pautas sem rede. **Por fazer:** descarga activa do trabalho da semana e novos tipos de
+   lançamento, que exigem endpoint e migração aprovados. Regras de conflito e contrato
+   dos endpoints: [OFFLINE_SYNC_CONTRACT.md](OFFLINE_SYNC_CONTRACT.md#siga-desktop-2x--fila-e-cópia-de-trabalho-na-base-local-21122026).

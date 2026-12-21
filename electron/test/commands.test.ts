@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { openExternal, notifications } = vi.hoisted(() => ({
   openExternal: vi.fn(async () => undefined),
@@ -23,26 +23,56 @@ vi.mock("electron", () => ({
 }));
 vi.mock("electron-updater", () => ({ autoUpdater: {} }));
 
-import { COMMANDS, runCommand, type CommandContext } from "../src/commands";
+import { existsSync } from "node:fs";
+import { COMMANDS, ensureUpdateSafe, runCommand, type CommandContext } from "../src/commands";
+import { DB_FILE, LocalDatabase } from "../src/local-db";
 import { PortalStore } from "../src/store";
+import { SyncStore } from "../src/sync-store";
 import { PortalVault } from "../src/vault";
 import { fakeDevice, tempDir } from "./helpers";
 
+const opened: LocalDatabase[] = [];
+afterEach(() => {
+  for (const local of opened.splice(0)) local.close();
+});
+
 function context(): CommandContext {
   const dir = tempDir();
+  const vault = new PortalVault(join(dir, "v.vault"), fakeDevice(), { N: 2 ** 10, r: 8, p: 1 });
+  let sync: SyncStore | null = null;
   return {
     sender: { setZoomFactor: vi.fn() } as unknown as CommandContext["sender"],
     store: new PortalStore(join(dir, "s.json")),
-    vault: new PortalVault(join(dir, "v.vault"), fakeDevice(), { N: 2 ** 10, r: 8, p: 1 }),
+    vault,
     localDatabase: () => ({
       ready: false,
       cipher: null,
       schemaVersion: 0,
       expectedSchemaVersion: 1,
     }),
+    sync: () => {
+      if (!sync) {
+        const local = LocalDatabase.open(dir, fakeDevice());
+        opened.push(local);
+        sync = new SyncStore(local.db, () => vault.syncKeys());
+      }
+      return sync;
+    },
+    localDatabaseExists: () => existsSync(join(dir, DB_FILE)),
     allowLocalPayflow: false,
   };
 }
+
+const lancamento = {
+  id: "0f8fad5b-d9cb-469f-a165-70867728950e",
+  kind: "attendance.submit",
+  userId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+  schoolId: "b6b0c1f4-3f1e-4a52-9a5e-1d7f0b0c7a11",
+  label: "Chamada 7ª A · Matemática",
+  variables: { sessionId: "s-1", records: [{ studentId: "a-1", status: "present" }] },
+  createdAt: "2026-12-21T08:00:00.000Z",
+  deliveryState: "pending",
+};
 
 beforeEach(() => {
   openExternal.mockClear();
@@ -151,5 +181,91 @@ describe("comandos nativos do portal", () => {
       ok: true,
       value: { configured: false, available: false, version: null, notes: null },
     });
+  });
+});
+
+describe("modo offline na base local (sync_*)", () => {
+  it("os comandos da fila e das cópias existem", () => {
+    for (const name of [
+      "sync_status",
+      "sync_outbox_load",
+      "sync_outbox_save",
+      "sync_snapshot_get",
+      "sync_snapshot_put",
+      "sync_snapshot_clear",
+    ]) {
+      expect(COMMANDS).toHaveProperty(name);
+    }
+  });
+
+  it("sem o PIN não se lê nem se grava a fila", async () => {
+    const ctx = context();
+    expect(await runCommand("sync_outbox_load", {}, ctx)).toEqual({ ok: true, value: [] });
+    expect(await runCommand("sync_outbox_save", { items: [lancamento] }, ctx)).toEqual({
+      ok: false,
+      error: "O cofre está fechado.",
+    });
+  });
+
+  it("guarda a fila e dá a identidade do posto", async () => {
+    const ctx = context();
+    await ctx.vault.unlock("123456");
+    expect(await runCommand("sync_outbox_save", { items: [lancamento] }, ctx)).toEqual({
+      ok: true,
+      value: null,
+    });
+    const status = await runCommand("sync_status", {}, ctx);
+    expect(status).toMatchObject({ ok: true, value: { available: true, outboxCount: 1 } });
+    expect((status as { value: { deviceId: string } }).value.deviceId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(await runCommand("sync_outbox_load", {}, ctx)).toEqual({
+      ok: true,
+      value: [lancamento],
+    });
+  });
+
+  it("não actualiza a app com lançamentos na base local", async () => {
+    const ctx = context();
+    await ctx.vault.unlock("123456");
+    expect(() => ensureUpdateSafe(ctx)).not.toThrow();
+    ctx.sync().outboxSave({ items: [lancamento] });
+    expect(() => ensureUpdateSafe(ctx)).toThrow("lançamentos por enviar neste computador");
+    ctx.sync().outboxSave({ items: [] });
+    expect(() => ensureUpdateSafe(ctx)).not.toThrow();
+  });
+
+  it("base que existe mas não abre: não actualiza", async () => {
+    const ctx = context();
+    await ctx.vault.unlock("123456");
+    ctx.sync();
+    const broken: CommandContext = {
+      ...ctx,
+      sync: () => {
+        throw new Error("A chave da base local desapareceu; a base não foi alterada.");
+      },
+    };
+    expect(() => ensureUpdateSafe(broken)).toThrow("Não foi possível ler a fila");
+  });
+
+  it("«Esqueci o PIN» apaga o que estava selado com o cofre antigo", async () => {
+    const ctx = context();
+    await ctx.vault.unlock("123456");
+    ctx.sync().outboxSave({ items: [lancamento] });
+    ctx.sync().snapshotPut({
+      schoolId: lancamento.schoolId,
+      actorId: lancamento.userId,
+      dataset: "queries/v1",
+      value: "[]",
+      ttlSeconds: 3600,
+    });
+    expect(await runCommand("portal_vault_reset", {}, ctx)).toEqual({ ok: true, value: null });
+    expect(ctx.sync().outboxCount()).toBe(0);
+    await ctx.vault.unlock("654321");
+    expect(
+      ctx.sync().snapshotGet({
+        schoolId: lancamento.schoolId,
+        actorId: lancamento.userId,
+        dataset: "queries/v1",
+      }),
+    ).toBeNull();
   });
 });

@@ -61,6 +61,7 @@ import {
 import type { Session } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
 import { clearOfflineQueries } from "@/lib/offline/offline-queries";
+import { clearLocalSnapshots } from "@/lib/offline/local-sync-store";
 import { clearRecentNav } from "@/lib/navigation-memory";
 import { Link } from "@tanstack/react-router";
 import { isDesktopApp } from "@/lib/desktop-utils";
@@ -283,6 +284,8 @@ export function AuthGate({
       queryClient.clear();
       if (currentUserId) {
         clearOfflineQueries();
+        // A cópia de trabalho da pessoa que saiu (ou perdeu o acesso) sai do posto.
+        void clearLocalSnapshots({ actorId: currentUserId });
         clearRecentNav();
       }
       currentUserId = nextUserId;

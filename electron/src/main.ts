@@ -10,6 +10,7 @@
  * navegação restrita ao portal e ao login Google, permissões só para o portal, e cada
  * comando nativo confere a origem de quem o pede.
  */
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
   BrowserWindow,
@@ -31,10 +32,11 @@ import {
   resolvePortalUrl,
 } from "./config";
 import { registerInternalScheme, serveInternalPages } from "./internal-pages";
-import { LocalDatabase, type LocalDatabaseStatus } from "./local-db";
+import { DB_FILE, LocalDatabase, type LocalDatabaseStatus } from "./local-db";
 import { installMenu } from "./menu";
 import { PortalStore } from "./store";
 import { externalUrl } from "./validation";
+import { SyncStore } from "./sync-store";
 import { PortalVault, type DeviceProtection } from "./vault";
 
 const portalUrl = resolvePortalUrl(process.env.SIGA_PORTAL_URL, app.isPackaged);
@@ -78,10 +80,24 @@ const deviceProtection: DeviceProtection = {
 };
 
 let localDatabase: LocalDatabase | null = null;
+let syncStore: SyncStore | null = null;
+
+function openLocalDatabase(): LocalDatabase {
+  localDatabase ??= LocalDatabase.open(app.getPath("userData"), deviceProtection);
+  return localDatabase;
+}
+
+/** Fila e cópias do modo offline; as subchaves vêm do cofre aberto com o PIN. */
+function openSyncStore(): SyncStore {
+  const vault = context?.vault;
+  if (!vault) throw new Error("A app ainda está a arrancar.");
+  syncStore ??= new SyncStore(openLocalDatabase().db, () => vault.syncKeys());
+  return syncStore;
+}
+
 function localDatabaseStatus(): LocalDatabaseStatus {
   try {
-    localDatabase ??= LocalDatabase.open(app.getPath("userData"), deviceProtection);
-    return localDatabase.status();
+    return openLocalDatabase().status();
   } catch (error) {
     return {
       ready: false,
@@ -197,6 +213,8 @@ function start() {
     store: new PortalStore(join(userData, "siga-portal.json")),
     vault: new PortalVault(join(userData, "siga-portal.vault"), deviceProtection),
     localDatabase: localDatabaseStatus,
+    sync: openSyncStore,
+    localDatabaseExists: () => existsSync(join(userData, DB_FILE)),
     allowLocalPayflow: !app.isPackaged,
   };
 
@@ -240,6 +258,7 @@ app.on("web-contents-created", (_event, contents) => {
 
 app.on("before-quit", () => {
   context?.vault.lock();
+  syncStore = null;
   localDatabase?.close();
   localDatabase = null;
 });

@@ -63,3 +63,62 @@ grava sem recibo, e um incerto protegido seria repetido sem protecção.
 
 Ainda por fazer neste contrato: `device_id` real (a app não o envia), o bootstrap de dados
 por escola/actor/dispositivo, e outros tipos de operação.
+
+## SIGA Desktop 2.x — fila e cópia de trabalho na base local (21/12/2026)
+
+Só código do cliente e da app: **nenhuma migração, RLS ou função nova na produção**. Os
+recibos `offline_sync_receipts` (25/10) já estão na produção (retrato de 29/10) e são a
+autoridade do lado do servidor.
+
+### O que ficou activo (Electron, com a base local v2)
+
+| Peça               | Onde                                                     | O que faz                                                                                                                                                     |
+| ------------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fila na base local | `electron/src/sync-store.ts`, `local-sync-store.ts`      | `sync_outbox` substitui a chave de 60 KiB do cofre (12 MiB no portal, 16 MiB e 512 KiB por envio no posto). Mesmos estados e mesma escrita antecipada.        |
+| Passagem do cofre  | `moveVaultOutboxToLocal` (`desktop-offline.ts`)          | Junta à base o que falta, relê e confirma, e só então esvazia o cofre. Falha a meio: fica nos dois sítios e a próxima passagem não duplica (mesmo id).        |
+| Posto de origem    | `sync_device`, `OutboxItem.deviceId`                     | Cada lançamento novo leva `offlineDeviceId`; o servidor já o grava no recibo (`device_id`). Os vindos do cofre seguem sem posto.                              |
+| Cópia de trabalho  | `src/lib/offline/offline-snapshots.ts`                   | Conta, espaço pedagógico, sessões e folhas de chamada, anos e períodos, por escola e pessoa, 7 dias. Repõe sem rede ou com falha de rede. Nada de finanças.   |
+| Protecção          | subchave HKDF do cofre; AAD escola/pessoa/envio          | Sem o PIN não se lê, nem com a base e a chave do sistema. Trocar uma linha de escola ou de pessoa estraga o envelope.                                         |
+| Limpeza            | `AuthGate` → `clearLocalSnapshots`; `portal_vault_reset` | Ao mudar de pessoa (saída, expiração, revogação) saem as cópias dela. «Esqueci o PIN» apaga fila e cópias. A fila **não** sai na saída: só com quem a lançou. |
+| Actualizações      | `ensureUpdateSafe` (`electron/src/commands.ts`)          | Recusa com lançamentos no cofre **ou** na base, cofre fechado, ou base que existe mas não abre.                                                               |
+
+A app Tauri (1.x) e as 2.x sem estes comandos continuam com a fila no cofre, como antes.
+
+### Regras de conflito (sem «última gravação ganha»)
+
+| Situação                                              | Regra                                                                                              | Quem decide          |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------- | -------------------- |
+| Mesmo `op_id`, mesmos dados                           | O servidor devolve o resultado guardado; não grava de novo.                                        | Servidor (recibo)    |
+| Mesmo `op_id`, outros dados, conta ou tipo            | Recusa; fica «por verificar» com o motivo.                                                         | Secretaria           |
+| Envio igual em curso (recibo aberto há < 2 min)       | «Ainda está a ser gravado»: fica incerto e volta a tentar com o mesmo `op_id`.                     | Servidor             |
+| Envio que caiu a meio (recibo aberto há > 2 min)      | O servidor verifica se os dados já estão gravados e só repete se não estiverem.                    | Servidor             |
+| Chamada corrigida no servidor entretanto              | Recusada, nunca reescrita.                                                                         | Professor/secretaria |
+| Período fechado, aluno fora da turma                  | Recusa de negócio: liberta o `op_id`; o professor corrige e reenvia.                               | Professor            |
+| Resposta perdida ou app fechada durante o envio       | `needs_verification`. Com recibo, repete sozinho quando a rede volta; antigos sem `op_id` esperam. | Fila + servidor      |
+| Lançamento guardado alterado no posto                 | Recusado pela base (gatilho) e pelo HMAC dos dados.                                                | Posto                |
+| Cópia de trabalho diferente do servidor               | O servidor ganha sempre: a cópia é só leitura e é substituída na primeira resposta com rede.       | Servidor             |
+| Pagamentos, recibos fiscais, permissões, autenticação | Só com rede. Não entram na fila nem na cópia.                                                      | —                    |
+
+### Contrato dos endpoints que faltam (para aprovação)
+
+1. **Descarga do trabalho da semana** — `getOfflineWorkset({ from, to })`, função de servidor
+   `GET` com `requireSupabaseAuth` e leitura com o JWT da pessoa (RLS). Devolve
+   `{ schoolId, actorId, generatedAt, queries: [{ queryKey, data }] }` com **as mesmas
+   chaves e formas** dos ecrãs (`teacher-attendance-sessions` por dia,
+   `attendance-sheet` de cada aula, `academic/pedagogical-workspace`), no máximo 7 dias e
+   um limite de aulas. O cliente grava-as na cópia de trabalho; um botão «Preparar para
+   trabalhar sem rede» chama-a. **Sem migração**; precisa só de publicação.
+2. **Novos tipos de lançamento sem rede** (sumário da aula, ocorrência…): cada um exige
+   alargar o `CHECK (kind IN …)` de `offline_sync_receipts` (**migração na produção**), o
+   `withOfflineReceipt` na função de servidor desse tipo e a v3 da base local. Escrever a
+   migração só depois de aprovada, seguindo `docs/agents/DATABASE_RULES.md`.
+3. **Revogação antes da validade** — hoje a cópia sai quando a sessão muda (incluindo
+   token revogado) e expira em 7 dias. Para cortar antes, sem sessão: endpoint que devolva
+   a validade da autorização do posto (`permission_expires_at`) no login. Opcional.
+
+### Ainda por validar
+
+E2E real em duas escolas de ensaio: perder a rede a meio, reiniciar o posto, disputar a
+mesma chamada em dois postos e confirmar zero perdas e zero duplicados. Ensaiar também a
+passagem do cofre de uma 2.0.0 com fila para esta versão. Nada disto foi corrido contra a
+produção.

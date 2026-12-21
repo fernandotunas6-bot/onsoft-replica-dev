@@ -1,3 +1,14 @@
+> **21/12/2026 — modo offline do SIGA Desktop 2.x (fase 3, parte local):** a fila de
+> presenças e notas passou do cofre (60 KiB) para a base SQLCipher do Electron (esquema v2,
+> `desktop/local-db/0002_sync_store.sql`), selada com subchave do PIN; cada lançamento leva
+> o posto (`offlineDeviceId`, já aceite pelo servidor). As consultas de trabalho (conta,
+> espaço pedagógico, chamadas) ficam numa cópia selada por escola e pessoa, 7 dias, e
+> repõem-se sem rede (`src/lib/offline/offline-snapshots.ts`). Na fila (`outbox.ts`) só
+> entraram `deviceId` e `maxBytes`; a lógica de envio e de verificação ficou igual. A app
+> Tauri continua no cofre. **Sem migrações nem funções novas na produção.** Por aprovar:
+> descarga activa da semana e novos tipos de lançamento — regras de conflito e contrato
+> em [OFFLINE_SYNC_CONTRACT.md](../desktop/OFFLINE_SYNC_CONTRACT.md#siga-desktop-2x--fila-e-cópia-de-trabalho-na-base-local-21122026).
+
 > **20/12/2026 — módulos organizados por área (fase 2 do Desktop, vale também na web):**
 > «Recursos Humanos» passou a área própria da barra lateral (saiu de Caixa e Pagamentos; o
 > breadcrumb diz «Recursos Humanos»), e a área do caminho é a do destino mais específico
@@ -14,9 +25,8 @@
 > instaladores por `release-electron.yml` (tags `v2.*`; a 1.x fica com `v1.*`). No SIGA web,
 > `isDesktopApp()`/`desktopInvoke()` de `src/lib/desktop-runtime.ts` servem as duas apps.
 > Detalhe, assinatura e passagem da 1.x: [ELECTRON_RUNTIME.md](../desktop/ELECTRON_RUNTIME.md).
-> Por fazer: offline integral com a base online (fase 3, exige endpoints e migrações
-> aprovadas). A ponte web só chega às escolas depois da publicação, parada desde 22/11
-> (issue #446).
+> Fase 3 (offline): parte local feita a 21/12 (nota acima); a ponte web só chega às
+> escolas depois da publicação, parada desde 22/11 (issue #446).
 
 > **22/11/2026 — PRs pendentes resolvidos (#118, #130, #206, #210):** decisão por PR, o que
 > entrou e o que ficou de fora em
