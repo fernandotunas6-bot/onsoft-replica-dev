@@ -62,6 +62,15 @@ aluno, e duas nem chegavam a correr na base SGA (função e colunas inexistentes
    `current_profile_role()` (devolve o código, `owner`/`treasury`, e é o da primeira
    escola) nem `current_school_id()` (primeira escola, não a da linha).
 
+6e. **Aplicações ligadas por OAuth (agentes de IA) não lêem nem gravam pela API** (análise
+   23, P1-2). O pacote `docs/agents/SIGA_aplicar_aplicacoes_oauth_2026-12-21.sql` põe em cada
+   tabela de `public` com RLS a política RESTRICTIVE «No OAuth apps»
+   (`(SELECT auth.jwt() ->> 'client_id') IS NULL`), e o portão `public.siga_api_pre_request`
+   (`pgrst.db_pre_request`) só lhes deixa ler `/class_groups`. Depois de aplicado: **tabela
+   nova → voltar a correr o pacote** (a sonda de `SIGA_confirmar_migracoes.sql` volta a
+   «EM FALTA» até lá). Ferramenta nova do `/mcp` que leia outra tabela → acrescentá-la às duas
+   migrações e a `tests/security/oauth-apps-data-access.test.ts`.
+
 ## `CREATE TABLE IF NOT EXISTS` não corrige uma tabela que já existe
 
 Se a tabela existe com outra forma, `CREATE TABLE IF NOT EXISTS` não faz nada **e não dá
