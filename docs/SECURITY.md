@@ -134,7 +134,13 @@
 - **Correcções de 21/12/2026** (overrides na raiz, só versões com mais de 24 h): `vite` 8.2.6,
   `cross-spawn` 7.1.2, `dompurify` 3.5.1, `ws` 8.23.4, `websocket-driver` 0.8.3; no
   `painel/web` `react-router` 7.18.8 e `vite` 7.3.8; no template `desktop/` `vite` 8.3.8 e
-  `cross-spawn` 7.1.2.
+  `cross-spawn` 7.1.2. No `painel/admin`, `next` e `eslint-config-next` 16.4.6 (sete avisos
+  moderados até 16.4.4, sem avisos no registo npm para 16.4.6) e as dependências de
+  desenvolvimento (`cross-spawn`, `minimatch`, `semver`, `typescript-eslint`): `npm audit` a 0.
+- **Pendente sem correcção estável:** o `painel/docs` usa o VitePress 1.6.4, a última versão
+  estável, que traz o Vite 5 com avisos do servidor de desenvolvimento (`GHSA-4w7w-66w2-5vf9`,
+  `GHSA-67mh-4wv8-2f99`). Só afectam `vitepress dev` exposto na rede; a publicação é estática
+  e o CI audita os painéis com `--omit=dev`. Rever quando sair o VitePress 2 estável.
 - **Scan semanal agendado** (segundas, 04:00 UTC): repete a auditoria de dependências, gera `reports/security/*` e publica como artefacto; falha se surgirem novos problemas.
 - Relatórios anteriores ficam disponíveis nos artefactos de cada execução.
 

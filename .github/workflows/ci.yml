@@ -282,7 +282,11 @@ jobs:
 
   ecosystem-e2e:
     name: Ecossistema — smoke E2E (Fase 13)
-    runs-on: ubuntu-latest
+    # Imagem fixa: o `ubuntu-latest` passou a Ubuntu 26.04 e o Playwright 1.55.1 da raiz
+    # recusa instalar o Chromium nesse sistema («does not support chromium on
+    # ubuntu26.04-x64»), o que deixava este job vermelho desde Dezembro. Ver
+    # tests/qa/playwright-runner-image.test.ts antes de voltar a uma imagem móvel.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     needs: quality
     # Pesado (browser + servidor): só na main e no agendamento, não em cada PR.

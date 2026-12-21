@@ -1,3 +1,14 @@
+> **21/12/2026 — smoke E2E do ecossistema outra vez verde:** o job falhava desde Dezembro
+> porque o `ubuntu-latest` do GitHub passou a Ubuntu 26.04 e o Playwright 1.55.1 da raiz
+> recusa instalar o Chromium aí («does not support chromium on ubuntu26.04-x64»); o smoke
+> HTTP em si passava (25/0). Os jobs que instalam o Playwright de Node (`ci.yml`
+> `ecosystem-e2e` e `crud-staging-readonly.yml`) correm agora em `ubuntu-24.04`, e
+> `tests/qa/playwright-runner-image.test.ts` impede imagens móveis nesses jobs. Ao subir o
+> Playwright para uma versão que suporte o 26.04, actualizar o teste e a imagem juntos.
+> No ADMIN, Next 16.4.6 (sete avisos moderados até 16.4.4; o `next dev` 16.4.3 também
+> parava quando corrido por um agente). Validado localmente: smoke 25/0, Playwright TS
+> 10/10 e Playwright Python OK, mais lint, tipos e build do ADMIN.
+
 > **21/12/2026 — sincronização quando a rede volta:** a fila já enviava no evento `online`;
 > agora também se relê do servidor o que veio da cópia local (no `online` e, na rede local
 > sem Internet, na primeira resposta do servidor), e depois do envio actualizam-se as aulas
