@@ -7,6 +7,9 @@ import { readSettingsDomain } from "@/features/school/settings-domains";
 import { invoiceNetTotal } from "./invoice-settlement";
 import { lateFeeFor, todayIso } from "./late-fee";
 
+/** Estados de uma cobrança cujo pagamento ainda pode entrar. */
+const OPEN_CHARGE_STATUSES = ["pending", "settling", "needs_review"];
+
 export type GatewayCharge = {
   id: string;
   invoice_id: string;
@@ -114,12 +117,36 @@ export const createInvoiceCharge = createServerFn({ method: "POST" })
       (sum: number, r: { amount: unknown }) => sum + Number(r.amount || 0),
       0,
     );
+    // Cobranças desta factura ainda em aberto na AppyPay: se o encarregado pagar as duas, o
+    // dinheiro entra duas vezes (análise 23, P2-6). O valor delas já está pedido.
+    const { data: openCharges, error: openError } = await db
+      .from("payment_gateway_charges")
+      .select("amount, reference_number")
+      .eq("school_id", schoolId)
+      .eq("invoice_id", data.invoiceId)
+      .in("status", OPEN_CHARGE_STATUSES);
+    if (openError) throw new Error("Não foi possível verificar as cobranças em aberto.");
+    const requested = (openCharges ?? []).reduce(
+      (sum: number, r: { amount: unknown }) => sum + Number(r.amount || 0),
+      0,
+    );
     const billing = await readSettingsDomain(db, schoolId, "billing");
     const lateFee = lateFeeFor(invoice, billing, todayIso(), "electronic");
-    const due = Math.round((invoiceNetTotal(invoice) + lateFee - alreadyPaid) * 100) / 100;
-    if (due <= 0.009) throw new Error("Esta factura já não tem valor por pagar.");
+    const unpaid = Math.round((invoiceNetTotal(invoice) + lateFee - alreadyPaid) * 100) / 100;
+    if (unpaid <= 0.009) throw new Error("Esta factura já não tem valor por pagar.");
+    const due = Math.round((unpaid - requested) * 100) / 100;
+    if (due <= 0.009) {
+      throw new Error(
+        "Já há uma cobrança em aberto para o valor desta factura. Aguarde o pagamento ou a " +
+          "expiração, ou use «Conciliar agora» para actualizar o estado.",
+      );
+    }
     if (data.amount > due + 0.01) {
-      throw new Error(`O valor é maior do que o que falta pagar (${due.toFixed(2)} Kz).`);
+      throw new Error(
+        requested > 0
+          ? `O valor é maior do que o que falta pedir (${due.toFixed(2)} Kz; há cobranças em aberto).`
+          : `O valor é maior do que o que falta pagar (${due.toFixed(2)} Kz).`,
+      );
     }
 
     const { appyPayConfigured, createAppyPayCharge, newMerchantTransactionId } =
@@ -216,10 +243,12 @@ export const reconcileOpenCharges = createServerFn({ method: "POST" })
     let checked = 0;
     for (const r of rows ?? []) {
       checked += 1;
-      const res = await reconcileAppyPayCharge(db, {
-        ...r,
-        status: r.status === "needs_review" ? "pending" : r.status,
-      }).catch(() => null);
+      // Pedido da tesouraria: as «em revisão» voltam a ser tentadas (a liquidação é
+      // idempotente pelo identificador da AppyPay). Antes passavam como «pending» só no
+      // objecto, a reclamação na base recusava-as e ficavam presas.
+      const res = await reconcileAppyPayCharge(db, r, undefined, { retryReview: true }).catch(
+        () => null,
+      );
       if (res?.status === "paid") paid += 1;
     }
     return { checked, paid };

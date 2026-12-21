@@ -54,6 +54,8 @@ const GATEWAY: Record<string, PaymentStateView> = {
   expired: { status: "cancelled", label: "Expirado" },
   needs_review: { status: "suspended", label: "Em revisão" },
   mismatch: { status: "failed", label: "Não confere com o fornecedor" },
+  // Confirmado pelo fornecedor com a factura já paga: sem recibo, valor a devolver.
+  duplicate: { status: "suspended", label: "Pago em duplicado · devolver" },
 };
 
 /** Estado da transacção no fornecedor (AppyPay / Multicaixa). */

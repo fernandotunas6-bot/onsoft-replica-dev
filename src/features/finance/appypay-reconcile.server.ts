@@ -42,27 +42,77 @@ function reportChargeWrite(
  */
 export const STALE_SETTLING_MINUTES = 10;
 
+/** Texto que a tesouraria lê na Conciliação quando o dinheiro entrou duas vezes. */
+export const DUPLICATE_PAYMENT_MESSAGE =
+  "Pago com a factura já liquidada: não se emitiu recibo. Confirme no portal da AppyPay e devolva o valor ao pagador.";
+
+const MISSING_TRANSACTION_ID_MESSAGE =
+  "A AppyPay não devolveu o identificador da transacção: confirme no portal da AppyPay antes de lançar.";
+
+export type ReconcileOptions = {
+  /**
+   * «Conciliar agora», pedido pela tesouraria: retoma também as cobranças «em revisão»
+   * (uma liquidação que falhou). Os avisos da AppyPay não o fazem, para uma falha que se
+   * repete não virar um ciclo; a liquidação é idempotente pelo `provider_charge_id`.
+   */
+  retryReview?: boolean;
+  /**
+   * Identificador que um aviso trouxe para uma cobrança que ainda não o tem. Só fica
+   * ligado depois de a AppyPay confirmar que a cobrança remota é esta (análise 23, P2-6):
+   * antes, o `id` do corpo era gravado sem verificação.
+   */
+  candidateChargeId?: string;
+};
+
 export async function reconcileAppyPayCharge(
   db: SupabaseClient,
   row: ChargeRow,
   payload?: Record<string, unknown>,
+  options: ReconcileOptions = {},
 ) {
   if (row.status === "paid") return { status: "paid", alreadyReconciled: true };
-  if (!row.provider_charge_id) return { status: row.status };
-  const remote = await getAppyPayCharge(row.provider_charge_id);
+  const chargeId = row.provider_charge_id ?? options.candidateChargeId ?? null;
+  if (!chargeId) return { status: row.status };
+  const remote = await getAppyPayCharge(chargeId);
   if (!remote) return { status: row.status };
 
-  if (
-    remote.merchantTransactionId &&
-    remote.merchantTransactionId !== row.merchant_transaction_id
-  ) {
+  // O identificador da transacção é a prova de que a cobrança da AppyPay é esta. Antes só
+  // se comparava quando vinha na resposta: sem ele, qualquer cobrança paga podia liquidar
+  // esta factura. Agora tem de vir e de coincidir.
+  if (remote.merchantTransactionId !== row.merchant_transaction_id) {
+    // Aviso com um identificador que não é desta cobrança: não se liga nem se marca nada.
+    if (!row.provider_charge_id) return { status: row.status };
+    const missing = !remote.merchantTransactionId;
+    const status = missing ? "needs_review" : "mismatch";
     const { error } = await db
       .from("payment_gateway_charges")
-      .update({ status: "mismatch", status_message: "Identificador da transacção não confere." })
+      .update({
+        status,
+        status_message: missing
+          ? MISSING_TRANSACTION_ID_MESSAGE
+          : "Identificador da transacção não confere.",
+      })
       .eq("id", row.id);
-    if (error) reportChargeWrite("mismatch", error, row);
-    return { status: "mismatch" };
+    if (error) reportChargeWrite(status, error, row);
+    return { status };
   }
+
+  if (!row.provider_charge_id) {
+    // Só se liga a quem ainda não tem: dois avisos em simultâneo não se sobrepõem.
+    const { data: bound, error: bindError } = await db
+      .from("payment_gateway_charges")
+      .update({ provider_charge_id: chargeId })
+      .eq("id", row.id)
+      .is("provider_charge_id", null)
+      .select("id");
+    if (bindError) {
+      reportChargeWrite("bind", bindError, row);
+      return { status: row.status };
+    }
+    if (!bound?.length) return { status: row.status };
+    row = { ...row, provider_charge_id: chargeId };
+  }
+  const providerChargeId = chargeId;
 
   const s = remote.status.toLowerCase();
   const now = new Date().toISOString();
@@ -91,13 +141,14 @@ export async function reconcileAppyPayCharge(
     // Marca primeiro como "a liquidar" só se ainda estiver pendente: evita recibos em dobro
     // quando a AppyPay repete o aviso em simultâneo.
     const staleBefore = new Date(Date.now() - STALE_SETTLING_MINUTES * 60_000).toISOString();
+    const claimable = options.retryReview
+      ? "pending,failed,expired,needs_review"
+      : "pending,failed,expired";
     const { data: claimed, error: claimError } = await db
       .from("payment_gateway_charges")
       .update({ status: "settling", last_webhook_at: now, raw_last_payload: payload ?? remote.raw })
       .eq("id", row.id)
-      .or(
-        `status.in.(pending,failed,expired),and(status.eq.settling,last_webhook_at.lt.${staleBefore})`,
-      )
+      .or(`status.in.(${claimable}),and(status.eq.settling,last_webhook_at.lt.${staleBefore})`)
       .select("id");
     // Sem reclamar não se liquida (evita recibos em dobro); mas um erro aqui não
     // é "outro pedido já está a liquidar" e tem de ficar visível.
@@ -115,8 +166,34 @@ export async function reconcileAppyPayCharge(
         amount,
         method: row.method === "GPO" ? "multicaixa_express" : "multicaixa",
         reference: row.reference_number ?? row.merchant_transaction_id,
-        externalId: row.provider_charge_id,
+        externalId: providerChargeId,
       });
+      if (settled.alreadyPaid && settled.duplicate) {
+        // A factura já estava paga por outro pagamento: este dinheiro entrou a mais e não
+        // tem recibo. Antes ficava «paid» sem nada a dizer que havia um valor a devolver.
+        const { error: duplicateError } = await db
+          .from("payment_gateway_charges")
+          .update({
+            status: "duplicate",
+            status_message: DUPLICATE_PAYMENT_MESSAGE,
+            reconciled_at: now,
+          })
+          .eq("id", row.id);
+        if (duplicateError) reportChargeWrite("duplicate", duplicateError, row);
+        reportSigaError(
+          "finance.settlement.duplicate",
+          new Error("Pagamento AppyPay com a factura já liquidada."),
+          {
+            module: "finance",
+            action: "appypay.settle",
+            school_id: row.school_id,
+            invoice_id: row.invoice_id,
+            transaction_id: row.merchant_transaction_id,
+            amount_cents: Math.round(amount * 100),
+          },
+        );
+        return { status: "duplicate" };
+      }
       const { error: paidError } = await db
         .from("payment_gateway_charges")
         .update({

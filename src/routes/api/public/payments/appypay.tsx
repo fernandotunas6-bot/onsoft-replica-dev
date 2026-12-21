@@ -6,6 +6,11 @@ import { BODY_LIMITS, readJsonBodyLimited } from "@/lib/read-json-body";
 // Aviso (webhook) da AppyPay. A AppyPay não assina os avisos: por isso exigimos
 // um token secreto no endereço e confirmamos SEMPRE a cobrança na própria AppyPay
 // antes de lançar qualquer pagamento.
+//
+// O token vai na query string porque é o endereço que se regista na AppyPay, e por isso
+// pode aparecer em registos de acesso. Não é ele que protege o dinheiro: a conciliação
+// só lança o que a AppyPay confirmar, com o identificador da transacção desta cobrança, e
+// o `id` do aviso só se liga à cobrança depois dessa confirmação (análise 23, P2-6).
 const payloadSchema = z
   .object({
     id: z.string().min(1).max(100),
@@ -47,20 +52,16 @@ export const Route = createFileRoute("/api/public/payments/appypay")({
           .maybeSingle();
         // Devolvemos 200 mesmo para cobranças desconhecidas, para a AppyPay não repetir sem fim.
         if (!row) return Response.json({ ok: true, known: false });
-        if (!row.provider_charge_id) {
-          await db
-            .from("payment_gateway_charges")
-            .update({ provider_charge_id: parsed.data.id })
-            .eq("id", row.id);
-          row.provider_charge_id = parsed.data.id;
-        }
         const { reconcileAppyPayCharge } =
           await import("@/features/finance/appypay-reconcile.server");
         try {
+          // Uma cobrança ainda sem identificador da AppyPay recebe o do aviso só se a
+          // AppyPay confirmar que é a mesma transacção (merchantTransactionId).
           const result = await reconcileAppyPayCharge(
             db,
             row,
             parsed.data as Record<string, unknown>,
+            row.provider_charge_id ? {} : { candidateChargeId: parsed.data.id },
           );
           return Response.json({ ok: true, status: result.status });
         } catch {

@@ -130,3 +130,24 @@ A assinatura com chave, a lógica de repetição e o índice único foram confir
 na base por leitura de metadados em 28/10. Isto actualiza a evidência histórica
 sobre esta capacidade, sem afirmar migrações ou ensaios transaccionais reais.
 Contratos, matriz e limites: [handoff](../../agents/HANDOFF_PAYMENT_CONFIRMATION_2026-10-28.md).
+
+## Cobranças AppyPay — 21/12/2026 (análise 23, P2-6)
+
+A AppyPay não está ligada na produção (sem segredos `APPYPAY_*` no Worker a 21/12); isto
+corrige o fluxo antes de a ligar. Nada aparece como pago sem a AppyPay o confirmar.
+
+- **Pagamento em duplicado:** a liquidação distingue a mesma transacção outra vez (devolve
+  o recibo que ela já tem) de um segundo pagamento numa factura já paga. Este passa ao
+  estado `duplicate` («Pago em duplicado · devolver»), sem recibo, com a mensagem para
+  devolver o valor, e gera o alerta `finance.settlement.duplicate`. Vale também para os
+  avisos genéricos de gateway e para o PayFlow.
+- **Cobranças em aberto:** criar uma cobrança desconta as `pending`, `settling` e
+  `needs_review` da mesma factura; sem valor por pedir, recusa e manda usar «Conciliar agora».
+- **Em revisão:** «Conciliar agora» retoma-as (a liquidação é idempotente pelo identificador
+  da AppyPay); os avisos não, para uma falha repetida não virar ciclo.
+- **Identificador:** só se lança quando a AppyPay devolve o `merchantTransactionId` desta
+  cobrança; o `id` de um aviso só se liga à cobrança depois disso. O identificador novo usa o
+  gerador criptográfico.
+
+Testes: `tests/finance/gateway-settlement-duplicate.test.ts`,
+`tests/finance/appypay-reconcile-hardening.test.ts`, `tests/finance/appypay-merchant-id.test.ts`.

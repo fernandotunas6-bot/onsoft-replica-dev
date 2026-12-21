@@ -132,6 +132,87 @@ async function loadPaymentPlan(db: SupabaseClient, schoolId: string, input: Gate
   return match ?? null;
 }
 
+/**
+ * Uma liquidação que não emitiu recibo novo (análise 23, P2-6). `duplicate` separa os dois
+ * casos que antes saíam iguais:
+ * - `false`: a mesma transacção outra vez (reenvio do fornecedor, retoma de uma liquidação
+ *   parada). Traz o recibo que ela já tem, quando se sabe.
+ * - `true`: dinheiro de outra transacção a chegar a uma fatura já liquidada. Não há recibo
+ *   para ele: entrou duas vezes e alguém tem de o devolver ao pagador.
+ * Sem identificador da transacção não se distingue, e fica `false` como até aqui.
+ */
+function alreadySettled(
+  duplicate: boolean,
+  receipt: { id?: string | null; receipt_number?: string | null } | null = null,
+) {
+  return {
+    alreadyPaid: true as const,
+    duplicate,
+    receiptId: receipt?.id ?? null,
+    receiptNumber: receipt?.receipt_number ?? null,
+    planSettled: false,
+  };
+}
+
+/** O recibo que esta transacção do fornecedor já tem (índice único school_id + external_id). */
+async function receiptForTransaction(db: SupabaseClient, schoolId: string, externalId: string) {
+  const { data, error } = await db
+    .from("finance_receipts")
+    .select("id, receipt_number")
+    .eq("school_id", schoolId)
+    .eq("external_id", externalId)
+    .limit(1)
+    .maybeSingle();
+  if (error) {
+    // Base sem a coluna (migração de idempotência por aplicar): decide o histórico de eventos.
+    if (error.code === "42703") return null;
+    throw publicDatabaseError(error, "Não foi possível verificar o recibo desta transacção.");
+  }
+  const row = data as { id?: string | null; receipt_number?: string | null } | null;
+  return row?.id ? row : null;
+}
+
+/** Esta transacção já foi liquidada com sucesso por um aviso anterior? */
+async function transactionAlreadySettled(
+  db: SupabaseClient,
+  schoolId: string,
+  externalId: string,
+): Promise<boolean> {
+  const { data: priorEvent, error: priorError } = await db
+    .from("finance_gateway_webhook_events")
+    .select("id, invoice_id")
+    .eq("school_id", schoolId)
+    .eq("external_id", externalId)
+    .eq("ok", true)
+    .limit(1)
+    .maybeSingle();
+  // Uma falha a ler o histórico não pode liquidar à sorte: sem esta resposta não há
+  // como saber se a transação já entrou, e repetir um pagamento é pior do que recusá-lo.
+  if (priorError && priorError.code !== "42P01") {
+    throw publicDatabaseError(
+      priorError,
+      "Não foi possível verificar se esta transação já tinha sido liquidada.",
+    );
+  }
+  return Boolean(priorEvent?.id);
+}
+
+/**
+ * A fatura já não aceita este pagamento: é a mesma transacção (sem recibo novo) ou um
+ * pagamento a mais (`duplicate`)?
+ */
+async function classifyAlreadyPaid(
+  db: SupabaseClient,
+  schoolId: string,
+  externalId: string | null | undefined,
+) {
+  if (!externalId) return alreadySettled(false);
+  const receipt = await receiptForTransaction(db, schoolId, externalId);
+  if (receipt) return alreadySettled(false, receipt);
+  if (await transactionAlreadySettled(db, schoolId, externalId)) return alreadySettled(false);
+  return alreadySettled(true);
+}
+
 export async function settleGatewayPayment(
   db: SupabaseClient,
   input: {
@@ -179,12 +260,7 @@ export async function settleGatewayPayment(
   // mesmo que private.register_payment e private.settle_gateway_payment_service usam.
   const invoiceAmountDue = invoiceNetTotal({ ...invoice, penalty_amount: invoicePenaltyAmount });
   if (invoice.status === "paid") {
-    return {
-      alreadyPaid: true as const,
-      receiptId: null,
-      receiptNumber: null,
-      planSettled: false,
-    };
+    return classifyAlreadyPaid(db, input.schoolId, input.externalId);
   }
 
   // `invoice.status === "paid"` acima só apanha a fatura totalmente liquidada. Numa fatura
@@ -199,31 +275,8 @@ export async function settleGatewayPayment(
   // liquidação terminar, pelo que duas entregas em paralelo ainda passam as duas. A defesa
   // contra essa corrida é o índice único de `20260924120000_finance_receipt_idempotency.sql`,
   // que tem de ser aplicado à base.
-  if (input.externalId) {
-    const { data: priorEvent, error: priorError } = await db
-      .from("finance_gateway_webhook_events")
-      .select("id, invoice_id")
-      .eq("school_id", input.schoolId)
-      .eq("external_id", input.externalId)
-      .eq("ok", true)
-      .limit(1)
-      .maybeSingle();
-    // Uma falha a ler o histórico não pode liquidar à sorte: sem esta resposta não há
-    // como saber se a transação já entrou, e repetir um pagamento é pior do que recusá-lo.
-    if (priorError && priorError.code !== "42P01") {
-      throw publicDatabaseError(
-        priorError,
-        "Não foi possível verificar se esta transação já tinha sido liquidada.",
-      );
-    }
-    if (priorEvent?.id) {
-      return {
-        alreadyPaid: true as const,
-        receiptId: null,
-        receiptNumber: null,
-        planSettled: false,
-      };
-    }
+  if (input.externalId && (await transactionAlreadySettled(db, input.schoolId, input.externalId))) {
+    return alreadySettled(false);
   }
 
   let result: {
@@ -275,12 +328,15 @@ export async function settleGatewayPayment(
             invoiceStatus?: string;
           };
           if (settled.alreadyPaid) {
-            return {
-              alreadyPaid: true as const,
-              receiptId: null,
-              receiptNumber: null,
-              planSettled: false,
-            };
+            // A função devolve o recibo quando é a mesma transacção; sem ele, a fatura já
+            // estava paga por outra. Confirma-se pelo recibo, sem depender só da resposta.
+            if (settled.receiptNumber) {
+              return alreadySettled(false, {
+                id: settled.receiptId ?? null,
+                receipt_number: settled.receiptNumber,
+              });
+            }
+            return classifyAlreadyPaid(db, input.schoolId, input.externalId);
           }
           result = {
             receiptId: String(settled.receiptId),
@@ -410,12 +466,7 @@ export async function settleGatewayPayment(
           // próximo e tentar de novo — a função já avançou o contador.
           const conflito = `${result.error.message} ${result.error.details ?? ""}`;
           if (/external_id/i.test(conflito)) {
-            return {
-              alreadyPaid: true as const,
-              receiptId: null,
-              receiptNumber: null,
-              planSettled: false,
-            };
+            return alreadySettled(false);
           }
           continue;
         }
@@ -648,6 +699,30 @@ async function executeFinanceGatewayWebhook(
     });
 
     if (settled.alreadyPaid) {
+      if (settled.duplicate) {
+        // Dinheiro que entrou com a fatura já paga: responde-se 200 (o fornecedor não tem
+        // de repetir), mas fica nos registos para a tesouraria devolver.
+        reportSigaError(
+          "finance.settlement.duplicate",
+          new Error("Pagamento confirmado com a fatura já liquidada."),
+          {
+            module: "finance",
+            action: "gateway.settle",
+            school_id: schoolId,
+            invoice_id: invoiceId,
+            source: meta.provider ?? null,
+            amount_cents: Math.round(input.amount * 100),
+            reference: input.reference ?? null,
+          },
+        );
+        return {
+          ok: true,
+          status: 200,
+          message: "Fatura já estava liquidada: pagamento a mais, por devolver.",
+          receiptNumber: null,
+          planSettled: false,
+        };
+      }
       return {
         ok: true,
         status: 200,
