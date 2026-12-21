@@ -1,0 +1,42 @@
+[
+  {
+    "name": "1440",
+    "width": 1440,
+    "dark": false,
+    "state": "novo",
+    "text": "Preparar sem rede",
+    "overflow": false,
+    "wrapped": false,
+    "errors": []
+  },
+  {
+    "name": "1440-escuro-pronto",
+    "width": 1440,
+    "dark": true,
+    "state": "pronto",
+    "text": "Pronto sem rede · 08:12",
+    "overflow": false,
+    "wrapped": false,
+    "errors": []
+  },
+  {
+    "name": "390",
+    "width": 390,
+    "dark": false,
+    "state": "novo",
+    "text": "Preparar sem rede",
+    "overflow": false,
+    "wrapped": false,
+    "errors": []
+  },
+  {
+    "name": "390-pronto",
+    "width": 390,
+    "dark": false,
+    "state": "pronto",
+    "text": "Pronto sem rede · 08:12",
+    "overflow": false,
+    "wrapped": false,
+    "errors": []
+  }
+]

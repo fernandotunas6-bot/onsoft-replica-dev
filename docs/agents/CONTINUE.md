@@ -1,3 +1,10 @@
+> **21/12/2026 — «Preparar sem rede» no painel do professor (Desktop 2.x):** botão que
+> prepara **o dia de hoje** (aulas, folhas de chamada, turmas, valor de passagem e
+> calendário) com as funções de servidor existentes e grava na cópia selada. **Não** há
+> descarga da semana: `listTeacherAttendanceSessions` cria as sessões do dia pedido, e
+> pedir dias futuros criaria sessões na produção. Sem SQL nem funções novas. Contrato e
+> limites: [OFFLINE_SYNC_CONTRACT.md](../desktop/OFFLINE_SYNC_CONTRACT.md#preparar-para-trabalhar-sem-rede-21122026).
+
 > **21/12/2026 — modo offline do SIGA Desktop 2.x (fase 3, parte local):** a fila de
 > presenças e notas passou do cofre (60 KiB) para a base SQLCipher do Electron (esquema v2,
 > `desktop/local-db/0002_sync_store.sql`), selada com subchave do PIN; cada lançamento leva

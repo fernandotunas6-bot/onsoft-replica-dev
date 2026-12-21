@@ -101,13 +101,12 @@ A app Tauri (1.x) e as 2.x sem estes comandos continuam com a fila no cofre, com
 
 ### Contrato dos endpoints que faltam (para aprovação)
 
-1. **Descarga do trabalho da semana** — `getOfflineWorkset({ from, to })`, função de servidor
-   `GET` com `requireSupabaseAuth` e leitura com o JWT da pessoa (RLS). Devolve
-   `{ schoolId, actorId, generatedAt, queries: [{ queryKey, data }] }` com **as mesmas
-   chaves e formas** dos ecrãs (`teacher-attendance-sessions` por dia,
-   `attendance-sheet` de cada aula, `academic/pedagogical-workspace`), no máximo 7 dias e
-   um limite de aulas. O cliente grava-as na cópia de trabalho; um botão «Preparar para
-   trabalhar sem rede» chama-a. **Sem migração**; precisa só de publicação.
+1. **Descarga do trabalho da semana** — **não se faz assim, e não é preciso endpoint
+   novo para hoje.** `listTeacherAttendanceSessions({ date })` **cria** as sessões de
+   chamada do dia pedido (`siga_attendance_sessions`) a partir do horário. Descarregar a
+   semana com ela, ou com uma função nova que a reutilize, criaria hoje as sessões dos
+   próximos dias na produção; se o horário mudar entretanto, ficariam sessões órfãs a
+   aparecer como «chamadas em falta». Ver o ponto 4 e a secção seguinte.
 2. **Novos tipos de lançamento sem rede** (sumário da aula, ocorrência…): cada um exige
    alargar o `CHECK (kind IN …)` de `offline_sync_receipts` (**migração na produção**), o
    `withOfflineReceipt` na função de servidor desse tipo e a v3 da base local. Escrever a
@@ -115,6 +114,37 @@ A app Tauri (1.x) e as 2.x sem estes comandos continuam com a fila no cofre, com
 3. **Revogação antes da validade** — hoje a cópia sai quando a sessão muda (incluindo
    token revogado) e expira em 7 dias. Para cortar antes, sem sessão: endpoint que devolva
    a validade da autorização do posto (`permission_expires_at`) no login. Opcional.
+
+4. **Preparar dias futuros** (opcional, por aprovar): exige mudar o caminho de escrita
+   pedagógico — por exemplo, abrir a folha de uma aula futura sem criar a sessão até à
+   primeira chamada, ou criar a sessão no envio da fila. É uma alteração às funções de
+   presença (com testes do ciclo de sessões), não só uma descarga.
+
+### «Preparar para trabalhar sem rede» (21/12/2026)
+
+Botão no cabeçalho do painel do professor, **só na app 2.x com a base local**
+(`src/features/offline-sync/PrepareOfflineButton.tsx`). Prepara **o dia de hoje** com as
+funções de servidor que os ecrãs já usam, com as mesmas chaves de consulta, e guarda tudo
+na cópia de trabalho selada (`prepare-offline.ts` → `saveOfflineSnapshot`):
+
+| Consulta                                          | Função existente                                | Efeito no servidor                                   |
+| ------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------- |
+| `pedagogical-workspace`, `academic/…` do ano      | `listPedagogicalWorkspace`                      | Só leitura                                           |
+| `teacher-attendance-sessions` de **hoje**         | `listTeacherAttendanceSessions`                 | Cria as sessões de hoje — o mesmo que abrir o painel |
+| `attendance-sheet` de cada aula de hoje (máx. 20) | `getAttendanceCallSheet({ sessionId })`         | Só leitura (com `sessionId` não cria aula avulsa)    |
+| `academic/passing-value`, `calendar/academic-…`   | `getActivePassingValue`, `listAcademicCalendar` | Só leitura; se falharem, o resto fica preparado      |
+
+- Sem rede, recusa logo («Ligue-se à Internet…»). Aulas canceladas ficam de fora.
+- Falha de uma folha: conta como «em parte» e as outras ficam. Falha das sessões de
+  hoje: nada é gravado como preparado.
+- O resumo (hora, aulas, folhas, falhas) fica selado em `workset/v1`, 7 dias, por escola
+  e pessoa; o botão mostra «Pronto sem rede · HH:MM».
+- **Fora de propósito:** `school/settings` (dados bancários/AGT) nunca entra na cópia; a
+  pauta abre sem rede com os valores por omissão e o servidor continua a recusar
+  períodos fechados no envio.
+- Testes: `tests/electron/prepare-offline.test.ts` (só hoje, canceladas, falhas, limite,
+  sem rede, reposição sem rede) e `prepare-offline-button.test.tsx`. Ensaio visual:
+  `scripts/qa/prepare-offline-header.mjs` → `docs/qa/preparar-sem-rede-2026-12-21/`.
 
 ### Ainda por validar
 

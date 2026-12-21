@@ -174,6 +174,7 @@ do portal. A publicação estava parada (issue #446, token da Cloudflare).
 2. **Offline integral com a base online** (fase 3), no modelo KanGest ↔ Livraria. **Feito a
    21/12, sem tocar na produção:** fila na base local (sem o limite de 60 KiB do cofre),
    posto identificado em cada envio, cópia de trabalho selada para abrir a chamada e as
-   pautas sem rede. **Por fazer:** descarga activa do trabalho da semana e novos tipos de
-   lançamento, que exigem endpoint e migração aprovados. Regras de conflito e contrato
+   pautas sem rede; botão «Preparar sem rede» no painel do professor, que prepara **o dia
+   de hoje** com as funções existentes. **Por fazer (por aprovar):** preparar dias futuros
+   (mexe no caminho de escrita das sessões) e novos tipos de lançamento (migração). Regras de conflito e contrato
    dos endpoints: [OFFLINE_SYNC_CONTRACT.md](OFFLINE_SYNC_CONTRACT.md#siga-desktop-2x--fila-e-cópia-de-trabalho-na-base-local-21122026).

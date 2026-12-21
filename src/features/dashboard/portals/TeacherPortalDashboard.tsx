@@ -28,6 +28,7 @@ import {
 } from "@/features/pedagogica/components/TeacherLessonPresence";
 import { SpotlightRail } from "@/features/spotlight/SpotlightRail";
 import { DashboardCalendarCard } from "@/features/dashboard/components/DashboardCalendarCard";
+import { PrepareOfflineButton } from "@/features/offline-sync/PrepareOfflineButton";
 import { StudentTimetableCard } from "@/features/dashboard/components/StudentTimetableCard";
 import { TeacherAssessmentsCard } from "@/features/dashboard/components/TeacherAssessmentsCard";
 import { TeacherSchoolsCard } from "@/features/dashboard/components/TeacherSchoolsCard";
@@ -110,11 +111,15 @@ export function TeacherPortalDashboard() {
             : "No início de cada aula, toque «Estou na sala» e faça a chamada dos alunos."
         }
         actions={
-          <Button asChild size="sm" variant="outline" className="gap-1.5 text-xs font-medium">
-            <Link to="/professor/presenca">
-              <QrCode className="size-3.5" /> Assinar presença (QR)
-            </Link>
-          </Button>
+          <>
+            {/* Só na app de computador com base local: prepara o dia sem rede. */}
+            <PrepareOfflineButton />
+            <Button asChild size="sm" variant="outline" className="gap-1.5 text-xs font-medium">
+              <Link to="/professor/presenca">
+                <QrCode className="size-3.5" /> Assinar presença (QR)
+              </Link>
+            </Button>
+          </>
         }
       >
         <SpotlightRail

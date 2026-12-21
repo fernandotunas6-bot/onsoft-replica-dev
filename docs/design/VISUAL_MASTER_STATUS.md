@@ -971,3 +971,17 @@ segunda barra lateral nem painel novo.
 Capturas e resultados: `docs/qa/relatorio-geral-2026-12-20/`. A variação face ao período
 anterior usa ícone e texto, nunca só cor. Sem SQL, RLS ou migrações; a página só chega às
 escolas depois da publicação (issue #446).
+
+## «Preparar sem rede» no painel do professor (21/12/2026)
+
+Um botão pequeno a mais nas acções do cabeçalho do Portal do Professor, ao lado de
+«Assinar presença (QR)», com o mesmo tamanho e a mesma variante. **Só aparece na app de
+computador 2.x com a base local**; no navegador e na app Tauri o cabeçalho fica igual.
+
+| Âmbito          | Estado                          | Evidência                                                                                                                                               | Limite / próximo passo                   |
+| --------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Botão e estados | implementado e testado local    | `tests/electron/prepare-offline-button.test.tsx`: escondido fora da app, prepara hoje com o ano escolhido, «Pronto sem rede · HH:MM», inactivo sem rede | Ver na app instalada com uma sessão real |
+| Cabeçalho       | validado em Chromium controlado | `scripts/qa/prepare-offline-header.mjs`: 390 e 1440 px e 1440 px escuro, estados «Preparar» e «Pronto»; uma linha, sem deslocamento lateral nem erros   | Aparelhos reais e leitores de ecrã       |
+
+Capturas e resultados: `docs/qa/preparar-sem-rede-2026-12-21/`. Estado comunicado com
+ícone, texto e descrição acessível (`aria-label`), nunca só com cor.

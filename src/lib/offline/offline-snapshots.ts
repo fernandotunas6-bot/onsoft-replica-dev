@@ -36,6 +36,9 @@ export const SNAPSHOT_QUERY_PREFIXES: readonly (readonly string[])[] = [
   ["pedagogical-workspace"],
   ["teacher-attendance-sessions"],
   ["attendance-sheet"],
+  // Pauta: nota de aprovação do modelo em vigor e trimestres do ano (sem dados pessoais).
+  ["academic", "passing-value"],
+  ["calendar", "academic-calendar"],
 ];
 
 type Entry = { queryKey: QueryKey; data: unknown; updatedAt: number };
@@ -120,6 +123,44 @@ export function buildSnapshot(
   return kept.length > 0 ? JSON.stringify(kept) : null;
 }
 
+/**
+ * Grava já a cópia de trabalho desta escola e pessoa: junta o que está em memória ao que
+ * estava guardado. Devolve quantas consultas ficaram guardadas (0 se não havia nada).
+ * `stillCurrent` confirma, depois da leitura, que a escola não mudou entretanto.
+ */
+export async function saveOfflineSnapshot(
+  queryClient: QueryClient,
+  scope: { schoolId: string; actorId: string },
+  stillCurrent: () => boolean = () => true,
+): Promise<number> {
+  const current: Entry[] = [];
+  for (const query of queryClient.getQueryCache().getAll() as Query[]) {
+    if (query.state.status !== "success" || query.state.data === undefined) continue;
+    // Partes por preencher (`undefined`) ficam `null`, como no JSON: o `hashKey` do
+    // TanStack trata as duas da mesma forma, por isso a reposição reencontra a chave.
+    const queryKey = query.queryKey.map((part) => (part === undefined ? null : part));
+    if (!isSnapshotQueryKey(queryKey, scope.actorId)) continue;
+    current.push({ queryKey, data: query.state.data, updatedAt: query.state.dataUpdatedAt });
+  }
+  if (current.length === 0) return 0;
+  const previous = await getLocalSnapshot({
+    schoolId: scope.schoolId,
+    actorId: scope.actorId,
+    dataset: SNAPSHOT_DATASET,
+  }).catch(() => null);
+  if (!stillCurrent()) return 0;
+  const value = buildSnapshot(current, parseSnapshot(previous?.value, scope.actorId));
+  if (!value) return 0;
+  await putLocalSnapshot({
+    schoolId: scope.schoolId,
+    actorId: scope.actorId,
+    dataset: SNAPSHOT_DATASET,
+    value,
+    ttlSeconds: SNAPSHOT_TTL_SECONDS,
+  });
+  return (JSON.parse(value) as unknown[]).length;
+}
+
 type Deps = {
   schoolId: () => string | null;
   actorId: () => Promise<string | null>;
@@ -185,35 +226,13 @@ export function startOfflineSnapshots(queryClient: QueryClient, deps: Deps) {
   const save = async () => {
     const scope = await scopeNow();
     if (!scope || stopped) return;
-    const current: Entry[] = [];
-    for (const query of queryClient.getQueryCache().getAll() as Query[]) {
-      if (query.state.status !== "success" || query.state.data === undefined) continue;
-      // Partes por preencher (`undefined`) ficam `null`, como no JSON: o `hashKey` do
-      // TanStack trata as duas da mesma forma, por isso a reposição reencontra a chave.
-      const queryKey = query.queryKey.map((part) => (part === undefined ? null : part));
-      if (!isSnapshotQueryKey(queryKey, scope.actorId)) continue;
-      current.push({
-        queryKey,
-        data: query.state.data,
-        updatedAt: query.state.dataUpdatedAt,
-      });
-    }
-    if (current.length === 0) return;
-    const previous = await getLocalSnapshot({
-      schoolId: scope.schoolId,
-      actorId: scope.actorId,
-      dataset: SNAPSHOT_DATASET,
-    }).catch(() => null);
-    if (stopped || deps.schoolId() !== scope.schoolId) return;
-    const value = buildSnapshot(current, parseSnapshot(previous?.value, scope.actorId));
-    if (!value) return;
-    await putLocalSnapshot({
-      schoolId: scope.schoolId,
-      actorId: scope.actorId,
-      dataset: SNAPSHOT_DATASET,
-      value,
-      ttlSeconds: SNAPSHOT_TTL_SECONDS,
-    }).catch(() => undefined); // cofre fechado ou disco cheio: a app continua sem cópia
+    await saveOfflineSnapshot(
+      queryClient,
+      scope,
+      () => !stopped && deps.schoolId() === scope.schoolId,
+    )
+      // Cofre fechado ou disco cheio: a app continua sem cópia.
+      .catch(() => undefined);
     loaded = null; // a próxima reposição lê a versão nova
   };
 
