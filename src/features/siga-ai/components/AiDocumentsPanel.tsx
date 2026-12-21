@@ -20,10 +20,16 @@ import { DocxParseError, extractDocxText } from "../docx-text";
 import { PdfParseError, extractPdfText } from "../pdf-text";
 import { aiDeleteDocument, aiIngestDocument, aiListDocuments } from "../server";
 
+/**
+ * «Pessoal» confundia «só eu» com «pessoal da escola», e «Escola» parecia
+ * interno quando chegava também a alunos. A pesquisa segue estes nomes: «Equipa
+ * da escola» só para funcionários e professores; «Toda a comunidade» inclui
+ * alunos e encarregados (análise 23, P2-2).
+ */
 const SCOPE_LABEL: Record<AiDocumentScope, string> = {
-  personal: "Pessoal",
-  school: "Escola",
-  public: "Público",
+  personal: "Só eu",
+  school: "Equipa da escola",
+  public: "Toda a comunidade",
 };
 
 /** Formatos cujo texto o browser extrai sem serviço externo. */
@@ -113,11 +119,16 @@ export function AiDocumentsPanel({ status }: { status: AiStatus }) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="personal">Pessoal (só eu)</SelectItem>
-              <SelectItem value="school">Escola</SelectItem>
-              <SelectItem value="public">Público da escola</SelectItem>
+              <SelectItem value="personal">{SCOPE_LABEL.personal}</SelectItem>
+              <SelectItem value="school">{SCOPE_LABEL.school}</SelectItem>
+              <SelectItem value="public">{SCOPE_LABEL.public}</SelectItem>
             </SelectContent>
           </Select>
+          {scope === "public" ? (
+            <p className="text-xs text-muted-foreground" role="note">
+              Também alunos e encarregados.
+            </p>
+          ) : null}
         </div>
         <Input
           ref={fileRef}

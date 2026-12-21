@@ -38,9 +38,11 @@ import {
   deleteDocument as deleteVectorDocument,
   ensureCollection,
   health as vectorHealth,
+  documentVisibleTo,
   search as vectorSearch,
   upsertPoints,
   type KbPoint,
+  type KbReader,
 } from "@/lib/siga-ai/qdrant-client.server";
 import {
   chunkText,
@@ -254,6 +256,32 @@ export function profileForRole(appRole: string): AiProfile {
   return "secretaria";
 }
 
+/**
+ * Cargos que vêem os documentos com âmbito «escola» (equipa). Fica de fora quem
+ * não tem cargo conhecido («Utilizador»): `profileForRole` trata-o como
+ * secretaria para o tom das respostas, mas isso não lhe abre os documentos
+ * internos (análise 23, P2-2).
+ */
+const AI_STAFF_ROLES: readonly string[] = [
+  "Administrador",
+  "Secretaria",
+  "Tesouraria",
+  "Professor",
+];
+
+/**
+ * O leitor da base documental. Conta qualquer cargo da pessoa nesta escola: um
+ * professor que também é encarregado continua a ser da equipa, seja qual for o
+ * cargo que a membership escolheu como principal.
+ */
+export function aiReaderFor(
+  membership: Pick<SgaMembershipContext, "appRole" | "allAppRoles">,
+  userId: string,
+): KbReader {
+  const roles = [membership.appRole, ...(membership.allAppRoles ?? [])];
+  return { userId, staff: roles.some((role) => AI_STAFF_ROLES.includes(role)) };
+}
+
 export async function getAiStatus(membership: SgaMembershipContext): Promise<AiStatus> {
   const settings = await loadAiSettings(membership.schoolId);
   const profile = profileForRole(membership.appRole);
@@ -351,7 +379,7 @@ export type Citation = {
 async function retrieveContext(
   endpoints: ResolvedAiEndpoints,
   schoolId: string,
-  userId: string,
+  reader: KbReader,
   question: string,
   model: string,
 ): Promise<{ chunks: RerankedChunk[]; citations: Citation[] }> {
@@ -364,7 +392,7 @@ async function retrieveContext(
 
   const hits = await vectorSearch(endpoints.vectorBaseUrl, queryVector, {
     schoolId,
-    userId,
+    reader,
     limit: RAG_DEFAULT_TOP_K * RERANK_CANDIDATE_MULTIPLIER,
     scoreThreshold: RAG_DEFAULT_SCORE_THRESHOLD,
   });
@@ -467,7 +495,7 @@ async function prepareAsk(
       const retrieved = await retrieveContext(
         endpoints,
         membership.schoolId,
-        userId,
+        aiReaderFor(membership, userId),
         input.question,
         model,
       );
@@ -956,6 +984,7 @@ export async function listDocuments(
   userId: string,
   options: { scope?: AiDocumentScope; limit: number },
 ): Promise<AiDocumentSummary[]> {
+  const reader = aiReaderFor(membership, userId);
   let builder = (await db())
     .from("siga_ai_documents")
     .select("id, title, scope, chunk_count, source_name, created_at, owner_user_id")
@@ -970,8 +999,14 @@ export async function listDocuments(
   }
   return (
     ((data ?? []) as Row[])
-      // Os pessoais só aparecem ao dono — a mesma regra do filtro de vectores.
-      .filter((row) => str(row["scope"]) !== "personal" || str(row["owner_user_id"]) === userId)
+      // A mesma regra do filtro de vectores: pessoais só ao dono, «escola» só à
+      // equipa. Nem o título de um documento interno chega a um aluno.
+      .filter((row) =>
+        documentVisibleTo(
+          { scope: str(row["scope"]), owner_user_id: str(row["owner_user_id"]) },
+          reader,
+        ),
+      )
       .map((row) => ({
         id: String(row["id"]),
         title: String(row["title"] ?? "Documento"),
