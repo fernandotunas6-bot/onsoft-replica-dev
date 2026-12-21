@@ -1,9 +1,11 @@
 > **21/12/2026 — sincronização quando a rede volta:** a fila já enviava no evento `online`;
 > agora também se relê do servidor o que veio da cópia local (no `online` e, na rede local
 > sem Internet, na primeira resposta do servidor), e depois do envio actualizam-se as aulas
-> do dia e a pauta. Publicação: a via 4 (sessão cloud) **não** consegue enviar ficheiros
-> para a Cloudflare (o proxy troca o token temporário de envio, `8000013`); a produção
-> continua em `b581530` até haver token novo no GitHub (#446) ou a via 3.
+> do dia e a pauta. **Publicado a 21/12/2026 às 05:52 UTC** (`a4ece25`: SIGA, WEB, ADMIN,
+> DOC e PayFlow, este «desactivado» como decidido a 15/11), pela via 1 com o token novo da
+> Cloudflare; issue #446 fechada. A via 4 (sessão cloud) não serve para publicar: o proxy
+> troca o token temporário de envio (`8000013`). Os instaladores da app 2.x ainda não foram
+> gerados (tag `v2.*`, `release-electron.yml`).
 
 > **21/12/2026 — «Preparar sem rede» no painel do professor (Desktop 2.x):** botão que
 > prepara **o dia de hoje** (aulas, folhas de chamada, turmas, valor de passagem e
