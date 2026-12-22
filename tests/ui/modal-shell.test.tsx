@@ -20,7 +20,14 @@ function setup(props: { preventOutsideClose?: boolean; hasUnsavedChanges?: boole
 async function outsideClick() {
   // Radix installs its document pointer listener on the next task.
   await new Promise((resolve) => setTimeout(resolve, 10));
-  fireEvent.pointerDown(document.body, { pointerType: "mouse", button: 0 });
+  // O gesto inteiro: o Radix só fecha quando o clique que segue o `pointerdown` termina.
+  const mouse = { pointerType: "mouse", button: 0 };
+  fireEvent.pointerDown(document.body, mouse);
+  fireEvent.mouseDown(document.body, { button: 0 });
+  fireEvent.pointerUp(document.body, mouse);
+  fireEvent.mouseUp(document.body, { button: 0 });
+  fireEvent.click(document.body, { button: 0 });
+  await new Promise((resolve) => setTimeout(resolve, 10));
 }
 
 describe("protecção de fecho dos modais", () => {

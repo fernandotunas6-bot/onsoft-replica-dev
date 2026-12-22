@@ -145,6 +145,9 @@
   `react-server-dom-webpack` 19.2.9, `next` 16.5.3, `vite` 8.2.6, `@cloudflare/vite-plugin`
   1.72.3 e `wrangler` 4.175.0 (locks refeitos com `npm … --before=<agora − 24 h>`, porque o
   npm não lê o `bunfig.toml`).
+- **Correcções de 22/12/2026:** `papaparse` 5.7.2 (GHSA-2m3w-6mh6-8j3w: um CSV com aspas podia
+  prender a importação) e `parse5` 8.1.1 (GHSA-wp8c-jm64-5g84, só nos testes), na raiz com o
+  `jsdom` 27.4.0 e no lock de `desktop/`.
 - **Scan semanal agendado** (segundas, 04:00 UTC): repete a auditoria de dependências, gera `reports/security/*` e publica como artefacto; falha se surgirem novos problemas.
 - Relatórios anteriores ficam disponíveis nos artefactos de cada execução.
 - O servidor de desenvolvimento ouve só em `localhost` (`vite.config.ts`); `npm run dev:lan`
