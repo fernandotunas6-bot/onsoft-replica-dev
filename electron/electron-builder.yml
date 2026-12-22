@@ -33,10 +33,11 @@ win:
     - target: nsis
       arch: [x64]
   icon: build/icon.ico
-  signtoolOptions:
-    # Com certificado de assinatura (segredos CSC_LINK/CSC_KEY_PASSWORD no CI), o
-    # actualizador só aceita instaladores assinados por este editor.
-    publisherName: OnSoft
+  # Sem `signtoolOptions.publisherName` fixo (análise 23, P2-3). Com certificado (segredos
+  # WIN_CSC_LINK/WIN_CSC_KEY_PASSWORD no CI), o electron-builder grava no app-update.yml o
+  # nome do certificado e o actualizador só aceita instaladores assinados por ele; sem
+  # certificado não grava nenhum e as actualizações continuam. Com o nome fixo e sem
+  # certificado, cada posto recusava a versão seguinte (ERR_UPDATER_INVALID_SIGNATURE).
 nsis:
   oneClick: false
   perMachine: false

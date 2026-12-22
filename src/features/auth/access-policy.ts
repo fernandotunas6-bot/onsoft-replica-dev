@@ -24,6 +24,30 @@ export const GRANT_ELEVATABLE_ROLES: readonly ApplicationRole[] = [
 ];
 
 /**
+ * Ordem fixa dos papéis de uma conta com vários na mesma escola (análise 23, P2-1). O papel
+ * principal é o primeiro desta lista que a pessoa tem, e não o que a base devolver primeiro;
+ * a base usa a mesma ordem em `private.sga_app_role` e `current_profile_role`
+ * (20261221110000_school_roles_union.sql). Para autorizar conta qualquer papel da pessoa: o
+ * servidor age com o primeiro desta lista que a operação aceita (`actingRole` em sga-admin),
+ * e a base verifica com `private.sga_has_app_role(escola, papéis)`.
+ */
+export const APP_ROLE_PRECEDENCE: readonly ApplicationRole[] = [
+  "Administrador",
+  "Secretaria",
+  "Tesouraria",
+  "Professor",
+  "Encarregado",
+  "Aluno",
+  "Utilizador",
+];
+
+/** Posição do papel em `APP_ROLE_PRECEDENCE` (0 = Administrador); menor é mais forte. */
+export function appRoleRank(role: ApplicationRole): number {
+  const rank = APP_ROLE_PRECEDENCE.indexOf(role);
+  return rank === -1 ? APP_ROLE_PRECEDENCE.length : rank;
+}
+
+/**
  * Áreas que só o cargo abre. A permissão por módulo alarga o departamento
  * (p.ex. Financeiro a um Professor), mas não estas: o servidor também só as
  * aceita pelo cargo — RH e folha salarial (`requireHrReader`,

@@ -28,6 +28,7 @@ import { TenantAccessBarrier } from "@/features/saas/TenantAccessBarrier";
 import { PageLoading } from "@/components/ui/page-loading";
 import { readSessionHint } from "@/features/auth/session-hint";
 import { getAppUrl } from "@/lib/app-config";
+import { ZOD_WITHOUT_EVAL } from "@/lib/csp";
 
 // A autorização continua a proteger o Outlet autenticado; não descarregar
 // o código do perfil e do onboarding no ecrã público de entrada.
@@ -128,7 +129,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     // explica como actualizar em vez de deixar um ecrã que não responde. `defer`: corre
     // antes dos módulos da app, mas não trava o primeiro desenho da página (síncrono,
     // ficava na fila atrás dos pré-carregamentos e atrasava-o ~0,5 s).
-    scripts: [{ src: "/browser-check.js", defer: true }],
+    scripts: [{ children: ZOD_WITHOUT_EVAL }, { src: "/browser-check.js", defer: true }],
   }),
   // Pista de sessão para o SSR desenhar logo o ecrã de entrada (ver session-hint.ts).
   loader: async () => ({ sessionHint: await readSessionHint() }),

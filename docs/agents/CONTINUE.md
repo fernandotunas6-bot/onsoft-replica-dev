@@ -1,3 +1,14 @@
+> **22/12/2026 — análise 23: correcções no ramo, por publicar:** `claude/brave-hamilton-jx5cfg`
+> (com a `main` de 21/12 integrada). Estado por achado, SQL por aplicar e acções do proprietário na
+> secção «Seguimento» da [análise 23](../auditoria/23-analise-critica-sistema-2026-12-21.md).
+> **O ADMIN no ar continua com «Supabase em falta»** até o ramo entrar na `main`; depois, o último
+> passo do deploy confirma-o. Dois pacotes SQL por aplicar (OAuth e papéis), só pelo proprietário.
+> Regras novas: um script em linha no SIGA precisa do nonce do pedido (`csp.ts`, `router.tsx`) e
+> nada de `onclick=` em HTML escrito à mão; WEB, ADMIN e DOC têm CSP de scripts obrigatória, posta
+> no fim do `npm run build` (`scripts/siga/static-csp.mjs`): uma origem nova de scripts entra em
+> `APPS`. O `package.json` da raiz tem `"sideEffects": false`: um módulo importado só pelo efeito
+> desaparece do bundle.
+
 > **21/12/2026 — sincronização quando a rede volta:** a fila já enviava no evento `online`;
 > agora também se relê do servidor o que veio da cópia local (no `online` e, na rede local
 > sem Internet, na primeira resposta do servidor), e depois do envio actualizam-se as aulas

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import type { ApplicationRole } from "@/features/auth/access-policy";
+import { appRoleRank, type ApplicationRole } from "@/features/auth/access-policy";
 
 /**
  * Cliente do SGA com os tipos gerados da produção: `types.sga.ts`, escrito por
@@ -62,6 +62,19 @@ const roleCodeToAppRole: Record<string, ApplicationRole> = {
 export function mapSgaRoleCode(code: string | null | undefined): ApplicationRole {
   if (!code) return "Utilizador";
   return roleCodeToAppRole[code.trim().toLowerCase()] ?? "Utilizador";
+}
+
+/**
+ * Papéis de um vínculo pela ordem fixa (`APP_ROLE_PRECEDENCE`, análise 23, P2-1); entre
+ * códigos do mesmo papel, pelo código.
+ */
+export function sortRolesByPrecedence<T extends { code: string }>(roles: readonly T[]): T[] {
+  const key = (code: string) => code.trim().toLowerCase();
+  return [...roles].sort(
+    (a, b) =>
+      appRoleRank(mapSgaRoleCode(a.code)) - appRoleRank(mapSgaRoleCode(b.code)) ||
+      key(a.code).localeCompare(key(b.code)),
+  );
 }
 
 export function mapAppRoleToSgaCodes(role: ApplicationRole): string[] {
@@ -192,13 +205,14 @@ export async function listUserSchoolMemberships(
     const allAppRoles: ApplicationRole[] = [];
 
     if (roles.length > 0) {
-      const preferred =
-        roles.find((r) => ["owner", "admin", "administrador"].includes(r.code)) ?? roles[0];
+      // Ordem fixa, não a da consulta (member_roles vem sem ORDER BY): análise 23, P2-1.
+      const ordered = sortRolesByPrecedence(roles);
+      const preferred = ordered[0];
       if (preferred) {
         roleCode = preferred.code;
         roleName = preferred.name;
       }
-      for (const r of roles) {
+      for (const r of ordered) {
         const appR = mapSgaRoleCode(r.code);
         if (!allAppRoles.includes(appR)) allAppRoles.push(appR);
       }

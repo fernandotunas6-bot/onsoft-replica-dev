@@ -114,9 +114,16 @@ describe("chat: servidor", () => {
     expect(fn("listChatMessages")).toMatch(
       /\.eq\("conversation_id", data\.conversationId\)\s*\.in\("id", replyIds\)/,
     );
-    expect(fn("sendChatMessage")).toMatch(
-      /\.eq\("id", row\.reply_to\)\s*\.eq\("conversation_id", data\.conversationId\)/,
+    // Análise 23, P3-7: confirma-se antes de gravar, e grava-se só o identificador confirmado.
+    const send = fn("sendChatMessage");
+    const check = send.search(
+      /\.eq\("id", data\.replyTo\)\s*\.eq\("conversation_id", data\.conversationId\)/,
     );
+    expect(check).toBeGreaterThan(-1);
+    expect(check).toBeLessThan(send.indexOf(".insert("));
+    expect(send).toMatch(/A mensagem a que responde não é desta conversa/);
+    expect(send).toMatch(/reply_to: parent\?\.id \?\? null/);
+    expect(send).not.toMatch(/reply_to: data\.replyTo/);
   });
 
   it("apagar diz quando nada foi apagado e limpa também o nome do anexo", () => {

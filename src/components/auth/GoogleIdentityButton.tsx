@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { googleButtonWidth } from "./google-button-width";
 
 /**
  * Google Identity Services (GIS) sends an ID token straight to Supabase Auth.
@@ -29,6 +30,7 @@ type GoogleIdentity = {
           shape: "rectangular";
           logo_alignment: "left";
           width: number;
+          locale: string;
         },
       ) => void;
     };
@@ -140,6 +142,8 @@ export function GoogleIdentityButton({
     isGoogleIdentityOriginAllowed(window.location.origin, allowedOrigins) &&
     !window.location.pathname.startsWith("/.lovable/oauth/consent");
   const container = useRef<HTMLDivElement>(null);
+  // O contentor do botão fica escondido até estar pronto; a largura mede-se neste, visível.
+  const wrapper = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const disabledRef = useRef(disabled);
@@ -154,6 +158,7 @@ export function GoogleIdentityButton({
     if (!isAllowed || showFallback) return;
     let active = true;
     let authenticating = false;
+    let observer: ResizeObserver | null = null;
 
     const setup = async () => {
       try {
@@ -189,16 +194,33 @@ export function GoogleIdentityButton({
               });
           },
         });
-        container.current.replaceChildren();
-        google.accounts.id.renderButton(container.current, {
-          type: "standard",
-          theme: "outline",
-          size: "large",
-          text: mode === "signup" ? "continue_with" : "signin_with",
-          shape: "rectangular",
-          logo_alignment: "left",
-          width: Math.max(200, Math.min(400, Math.floor(container.current.clientWidth || 360))),
-        });
+        const target = container.current;
+        let renderedWidth = 0;
+        const draw = () => {
+          const width = googleButtonWidth(wrapper.current?.clientWidth ?? 0, window.innerWidth);
+          // Rodar o telemóvel ou mudar a janela redesenha; variações pequenas, não.
+          if (Math.abs(width - renderedWidth) < 16) return;
+          renderedWidth = width;
+          target.replaceChildren();
+          google.accounts.id.renderButton(target, {
+            type: "standard",
+            theme: "outline",
+            size: "large",
+            text: mode === "signup" ? "continue_with" : "signin_with",
+            shape: "rectangular",
+            logo_alignment: "left",
+            width,
+            // O botão dizia «Sign in with Google» num ecrã em português.
+            locale: "pt-PT",
+          });
+        };
+        draw();
+        if (typeof ResizeObserver !== "undefined" && wrapper.current) {
+          observer = new ResizeObserver(() => {
+            if (active) draw();
+          });
+          observer.observe(wrapper.current);
+        }
         if (active) setReady(true);
       } catch {
         if (active) setFailed(true);
@@ -207,12 +229,17 @@ export function GoogleIdentityButton({
     void setup();
     return () => {
       active = false;
+      observer?.disconnect();
     };
   }, [clientId, isAllowed, mode, showFallback]);
 
   if (!isAllowed || failed || showFallback) return <>{fallback}</>;
   return (
-    <div className={disabled ? "pointer-events-none opacity-50" : undefined} aria-busy={!ready}>
+    <div
+      ref={wrapper}
+      className={disabled ? "pointer-events-none w-full opacity-50" : "w-full"}
+      aria-busy={!ready}
+    >
       <div
         ref={container}
         className={ready ? "mt-4 flex min-h-[44px] w-full items-center justify-center" : "hidden"}

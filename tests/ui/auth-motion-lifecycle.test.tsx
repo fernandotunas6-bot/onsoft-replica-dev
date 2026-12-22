@@ -137,3 +137,23 @@ it("mantém o poster se autoplay for recusado e não repete pedidos após falha 
   act(() => vi.advanceTimersByTime(10000));
   expect(container.querySelector("video")).toBeNull();
 });
+
+// Análise 23, P3-7: quatro h1 (um por diapositivo) e, na transição, dois títulos sobrepostos.
+it("o carrossel da entrada expõe um só título, em h2, e o que sai desvanece antes de o seguinte entrar", () => {
+  const { container } = render(<AuthHeroSlides />);
+  expect(container.querySelectorAll("h1")).toHaveLength(0);
+  expect(container.querySelectorAll("h2")).toHaveLength(4);
+  const visible = screen.getAllByRole("heading", { level: 2 });
+  expect(visible).toHaveLength(1);
+  expect(visible[0]!.parentElement!.className).toMatch(/delay-300/);
+  const hidden = container.querySelectorAll('[aria-hidden="true"]');
+  expect(hidden).toHaveLength(3);
+  for (const slide of hidden) {
+    expect(slide.className).toMatch(/duration-300/);
+    expect(slide.className).not.toMatch(/delay-/);
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Mostrar: Tesouraria e propinas" }));
+  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
+    "Cobranças claras, recibos imediatos.",
+  );
+});

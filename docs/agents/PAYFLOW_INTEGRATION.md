@@ -1,6 +1,7 @@
 # Integração PayFlow no SIGA Plus
 
-> **Desactivado desde 15/11/2026 (decisão do proprietário).** Uma só chave estática
+> **Desactivado por decisão do proprietário a 15/11/2026; na produção só a 21/12/2026, 05:45
+> UTC** (o Worker não teve publicações entre 12/11 e 21/12, análise 23, P1-4). Uma só chave estática
 > (`PAYFLOW_INTEGRATION_API_KEY`) servia de prova de pagamento para o SIGA, de sincronização e
 > de entrada de administrador em todas as escolas
 > ([análise 22](../auditoria/22-analise-critica-sistema-2026-11-15.md), P1-2). Interruptor

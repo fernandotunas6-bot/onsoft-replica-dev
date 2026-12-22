@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   configuredEmisEntity,
   generateMulticaixaReference,
@@ -20,6 +20,22 @@ describe("configuredEmisEntity", () => {
 });
 
 describe("generateMulticaixaReference", () => {
+  it("a validade conta-se em dias de Luanda, também entre as 00:00 e a 01:00 (análise 23, P3-7)", () => {
+    vi.useFakeTimers();
+    try {
+      // 23:30 UTC de 21/12 = 00:30 de 22/12 em Luanda; em UTC a validade saía a 20/01.
+      vi.setSystemTime(new Date("2026-12-21T23:30:00Z"));
+      const ref = generateMulticaixaReference("99824", "a1111111-2222", 45000, 30);
+      expect(ref.expiresAt).toBe("2027-01-21");
+      vi.setSystemTime(new Date("2026-12-22T12:00:00Z"));
+      expect(generateMulticaixaReference("99824", "a1111111-2222", 45000, 30).expiresAt).toBe(
+        "2027-01-21",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("é determinística para a mesma fatura", () => {
     const invoiceId = "a1111111-2222-3333-4444-555555555555";
     const first = generateMulticaixaReference("99824", invoiceId, 45000);

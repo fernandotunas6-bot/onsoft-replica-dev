@@ -20,6 +20,11 @@ import {
 } from "./siga/payflow-bindings.mjs";
 import { buildEnvWithoutSecrets } from "./siga/build-env.mjs";
 import {
+  adminBundleHasSupabaseUrl,
+  assertAdminSupabaseEnv,
+  resolveAdminSupabaseEnv,
+} from "./siga/admin-build-env.mjs";
+import {
   assertWranglerLoginAllowed,
   selectDeployApps,
   usesWranglerLogin,
@@ -151,8 +156,26 @@ runStep("web", "Deploy WEB (painel/web → siga-web.pages.dev)", () => {
 // 3. ADMIN (painel/admin)
 runStep("admin", "Deploy ADMIN (painel/admin → siga-admin.pages.dev)", () => {
   const adminDir = path.resolve(root, "painel/admin");
+  // O ADMIN lê o Supabase de NEXT_PUBLIC_*, embutido no build. Sem isto saía «Supabase em
+  // falta» na produção (análise 23, P1-1). Valores públicos; a chave é validada como publicável.
+  const adminSupabaseEnv = resolveAdminSupabaseEnv(envVars, process.env);
+  assertAdminSupabaseEnv(adminSupabaseEnv);
   console.log("==> Building ADMIN (Next.js Static Export)...");
-  execSync("npm run build", { cwd: adminDir, stdio: "inherit", env: buildEnv });
+  execSync("npm run build", {
+    cwd: adminDir,
+    stdio: "inherit",
+    env: { ...buildEnv, ...adminSupabaseEnv },
+  });
+  if (
+    !adminBundleHasSupabaseUrl(
+      path.resolve(adminDir, "out"),
+      adminSupabaseEnv.NEXT_PUBLIC_SUPABASE_URL,
+    )
+  ) {
+    throw new Error(
+      "ADMIN: o build terminou mas o endereço do Supabase não está no bundle (out/). Não se publica.",
+    );
+  }
   console.log("==> Deploying ADMIN to Cloudflare Pages...");
   execSync(
     "npx wrangler pages deploy out --project-name siga-admin --branch main --commit-dirty=true",

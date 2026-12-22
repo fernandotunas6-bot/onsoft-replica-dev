@@ -93,6 +93,8 @@ const ALERT_ALLOWLIST = new Set([
 const ALERTABLE_EVENTS = new Set([
   "finance.settlement.failed",
   "finance.settlement.mismatch",
+  // Dinheiro que entrou com a fatura já paga: há um valor a devolver (análise 23, P2-6).
+  "finance.settlement.duplicate",
   "assessment.score.write_failed",
   "assessment.pauta.publish_failed",
   "auth.mfa.lockout",

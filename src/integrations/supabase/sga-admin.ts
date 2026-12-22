@@ -1,7 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { chunkedInClient } from "@/integrations/supabase/chunked-in-client";
 import { resolveSgaMembership, sgaClient, type SgaMembershipContext } from "./sga";
-import { GRANT_ELEVATABLE_ROLES, type ApplicationRole } from "@/features/auth/access-policy";
+import {
+  APP_ROLE_PRECEDENCE,
+  GRANT_ELEVATABLE_ROLES,
+  type ApplicationRole,
+} from "@/features/auth/access-policy";
 import { ACTIVE_SCHOOL_UNAVAILABLE } from "@/features/auth/active-school";
 import {
   getTenantAccessBlock,
@@ -76,6 +80,27 @@ function parseWriterArgs(
   return { userId, allowedRoles, preferredSchoolId };
 }
 
+/**
+ * Papel com que a pessoa faz a operação: o primeiro, na ordem fixa, dos seus papéis nesta
+ * escola que a operação aceita (análise 23, P2-1). Antes só contava o papel principal, que
+ * vinha da ordem da base: uma professora que também é secretária passava ou não conforme a
+ * ordem do dia, e passava nos exames (que já viam todos os papéis) mas não nas matrículas.
+ */
+export function actingRole(
+  membership: { appRole: ApplicationRole; allAppRoles?: readonly ApplicationRole[] },
+  allowedRoles: readonly ApplicationRole[],
+): ApplicationRole | null {
+  const held = membership.allAppRoles?.length ? membership.allAppRoles : [membership.appRole];
+  return (
+    APP_ROLE_PRECEDENCE.find((role) => held.includes(role) && allowedRoles.includes(role)) ?? null
+  );
+}
+
+/** O vínculo com o papel da operação, para o código a seguir decidir com ele. */
+function actingAs(membership: SgaMembershipContext, role: ApplicationRole): SgaMembershipContext {
+  return role === membership.appRole ? membership : { ...membership, appRole: role };
+}
+
 export function requireSgaWriter(
   userId: string,
   roles?: ApplicationRole[],
@@ -101,10 +126,9 @@ export async function requireSgaWriter(
   );
   const membership = await resolveMembershipForRequest(userId, preferredSchoolId);
   if (!membership) throw new Error("Sem membership activa nesta escola.");
-  if (!allowedRoles.includes(membership.appRole)) {
-    throw new Error("Sem permissão para esta operação na escola.");
-  }
-  return membership;
+  const role = actingRole(membership, allowedRoles);
+  if (!role) throw new Error("Sem permissão para esta operação na escola.");
+  return actingAs(membership, role);
 }
 
 /** Resolve membership/role for any authenticated user (read paths). */
@@ -274,10 +298,11 @@ async function requireSgaWriterWithMode(
   );
   const membership = await resolveMembershipForRequest(userId, preferredSchoolId);
   if (!membership) throw new Error("Sem membership activa nesta escola.");
-  if (allowedRoles.includes(membership.appRole)) {
+  const role = actingRole(membership, allowedRoles);
+  if (role) {
     // Em escrita, assertModuleNotBlocked também confirma que a escola grava.
     await assertModuleNotBlocked(membership.schoolId, userId, moduleKey, mode);
-    return membership;
+    return actingAs(membership, role);
   }
   // Sem o cargo: só entra se a Administração lhe deu esta permissão por módulo.
   const level = await readModuleGrant(membership.schoolId, userId, moduleKey);

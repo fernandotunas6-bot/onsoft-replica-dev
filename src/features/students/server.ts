@@ -1123,25 +1123,32 @@ export const listAcademicDirectory = createServerFn({ method: "GET" })
     if (!membership) throw new Error("Sem membership activa nesta escola.");
     const db = await loadSgaAdminClient();
 
+    // Qualquer membro (alunos e encarregados incluídos) chega aqui: só as colunas que a
+    // colocação em turma usa. Com `*` iam a ligação de convite do grupo de WhatsApp de todas
+    // as turmas, o director de turma e o delegado (análise 23, P3-7).
     const [years, programs, grades, groups] = await Promise.all([
       db
         .from("academic_years")
-        .select("*")
+        .select("id, name, starts_on, ends_on, status")
         .eq("school_id", membership.schoolId)
         .order("starts_on", { ascending: false }),
       db
         .from("programs")
-        .select("*")
+        .select("id, code, name")
         .eq("school_id", membership.schoolId)
         .eq("is_active", true)
         .order("name"),
       db
         .from("grade_levels")
-        .select("*")
+        .select("id, program_id, code, name, sequence")
         .eq("school_id", membership.schoolId)
         .eq("is_active", true)
         .order("sequence"),
-      db.from("class_groups").select("*").eq("school_id", membership.schoolId).order("name"),
+      db
+        .from("class_groups")
+        .select("id, academic_year_id, grade_level_id, code, name, shift, status")
+        .eq("school_id", membership.schoolId)
+        .order("name"),
     ]);
     if (years.error)
       throw publicDatabaseError(years.error, "Não foi possível carregar os anos lectivos.");

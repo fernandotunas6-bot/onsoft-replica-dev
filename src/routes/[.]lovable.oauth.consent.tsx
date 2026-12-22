@@ -3,13 +3,18 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { RETURN_ADDRESS_HINT, describeReturnAddress } from "@/features/auth/oauth-consent";
 
+type Decision = (
+  id: string,
+  options?: { skipBrowserRedirect?: boolean },
+) => Promise<{ data: any; error: { message: string } | null }>;
 type OAuthApi = {
   getAuthorizationDetails: (
     id: string,
   ) => Promise<{ data: any; error: { message: string } | null }>;
-  approveAuthorization: (id: string) => Promise<{ data: any; error: { message: string } | null }>;
-  denyAuthorization: (id: string) => Promise<{ data: any; error: { message: string } | null }>;
+  approveAuthorization: Decision;
+  denyAuthorization: Decision;
 };
 const oauth = () => (supabase.auth as unknown as { oauth: OAuthApi }).oauth;
 
@@ -59,19 +64,26 @@ function Consent() {
   const { authorization_id } = Route.useSearch();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [refused, setRefused] = useState(false);
   const name = details?.client?.name ?? "um assistente";
   // O nome é escolhido por quem regista a aplicação; o endereço de regresso não engana
-  // (análise 22, P2-1). Só se aprova o que se reconhece.
-  const returnHost = hostOf(details?.redirect_uri);
+  // (análise 22, P2-1; análise 23, P1-2). Só se aprova o que se reconhece.
+  const returnAddress = describeReturnAddress(details?.redirect_uri);
 
   async function decide(approve: boolean) {
     setBusy(true);
+    setError(null);
+    // O SDK redirecciona sozinho por omissão; aqui decide-se para onde, e se.
     const { data, error } = approve
-      ? await oauth().approveAuthorization(authorization_id)
-      : await oauth().denyAuthorization(authorization_id);
+      ? await oauth().approveAuthorization(authorization_id, { skipBrowserRedirect: true })
+      : await oauth().denyAuthorization(authorization_id, { skipBrowserRedirect: true });
     if (error) {
       setBusy(false);
       setError(error.message);
+      return;
+    }
+    if (!approve && returnAddress.kind === "invalid") {
+      setRefused(true);
       return;
     }
     const target = data?.redirect_url ?? data?.redirect_to;
@@ -95,20 +107,47 @@ function Consent() {
     <main className="mx-auto mt-16 max-w-md space-y-4 rounded-2xl border bg-card p-8 text-card-foreground">
       <h1 className="text-xl font-semibold">Ligar {name} à sua conta</h1>
       <p className="text-sm text-muted-foreground">
-        {name} poderá consultar o SIGA Plus com as permissões da sua conta, através das ferramentas
-        de consulta do agente. Só aprove se reconhecer a aplicação e o endereço de regresso.
+        {name} vai poder agir em seu nome no SIGA Plus: ler e alterar o que a sua conta pode ler e
+        alterar, mesmo quando não estiver a usar o SIGA. O acesso dura até o revogar em Perfil →
+        Segurança.
       </p>
+      <div
+        className={
+          returnAddress.kind === "invalid"
+            ? "rounded-xl border border-destructive/40 bg-destructive/5 p-3"
+            : "rounded-xl border bg-muted/30 p-3"
+        }
+      >
+        <p className="text-xs text-muted-foreground">O acesso vai para</p>
+        <p className="break-all font-mono text-base font-semibold">
+          {returnAddress.label ?? "endereço não indicado"}
+        </p>
+        <p
+          className={
+            returnAddress.kind === "invalid"
+              ? "mt-1 text-xs text-destructive-strong"
+              : "mt-1 text-xs text-muted-foreground"
+          }
+        >
+          {RETURN_ADDRESS_HINT[returnAddress.kind]}
+        </p>
+      </div>
       <p className="text-sm">
-        <span className="text-muted-foreground">Regressa a: </span>
-        <span className="font-medium">{returnHost ?? "endereço não indicado"}</span>
+        Só aprove se foi você que começou esta ligação agora, nesse endereço. O nome «{name}» é
+        escolhido por quem registou a aplicação e não prova quem ela é.
       </p>
       {error && (
         <p role="alert" className="text-sm text-destructive-strong">
           {error}
         </p>
       )}
+      {refused && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Pedido recusado. Pode fechar esta página.
+        </p>
+      )}
       <div className="flex gap-2">
-        <Button disabled={busy} onClick={() => decide(true)}>
+        <Button disabled={busy || returnAddress.kind === "invalid"} onClick={() => decide(true)}>
           Aprovar
         </Button>
         <Button variant="outline" disabled={busy} onClick={() => decide(false)}>
@@ -117,14 +156,4 @@ function Consent() {
       </div>
     </main>
   );
-}
-
-/** Anfitrião do endereço de regresso (`redirect_uri`), ou null se não for um URL válido. */
-function hostOf(value: unknown): string | null {
-  if (typeof value !== "string" || !value) return null;
-  try {
-    return new URL(value).host || null;
-  } catch {
-    return null;
-  }
 }

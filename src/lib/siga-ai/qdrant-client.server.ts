@@ -120,30 +120,52 @@ export async function upsertPoints(baseUrl: string, points: KbPoint[]): Promise<
   });
 }
 
+/** Quem pede: o utilizador e se é da equipa da escola (decidido no servidor). */
+export type KbReader = { userId: string; staff: boolean };
+
 /**
- * Filtro de acesso — **a fronteira entre escolas**.
+ * Âmbitos partilhados que cada leitor vê, além dos seus documentos pessoais.
+ * `school` é da equipa (funcionários e professores); `public` é de toda a
+ * comunidade, alunos e encarregados incluídos (análise 23, P2-2).
+ */
+export function sharedScopesFor(reader: Pick<KbReader, "staff">): AiDocumentScope[] {
+  return reader.staff ? ["school", "public"] : ["public"];
+}
+
+/**
+ * Filtro de acesso — **a fronteira entre escolas e entre perfis**.
  *
  * `schoolId` vem sempre da membership resolvida no servidor, nunca do cliente.
- * O âmbito `personal` só é visível ao dono; `school` e `public` a quem é membro
- * da escola. Sem o `must` do `school_id`, um fragmento de outra escola podia
- * entrar numa resposta: é por isso que esta função é pura e tem teste próprio.
+ * O âmbito `personal` só é visível ao dono; `school` só à equipa da escola;
+ * `public` a quem é membro. Sem o `must` do `school_id`, um fragmento de outra
+ * escola podia entrar numa resposta; sem o perfil, a grelha salarial carregada
+ * como «escola» chegava às perguntas de um aluno. Por isso esta função é pura e
+ * tem teste próprio.
  */
-export function buildSchoolFilter(schoolId: string, userId: string) {
+export function buildSchoolFilter(schoolId: string, reader: KbReader) {
   return {
     must: [{ key: "school_id", match: { value: schoolId } }],
     must_not: [{ key: "active", match: { value: false } }],
     should: [
-      { key: "scope", match: { value: "school" } },
-      { key: "scope", match: { value: "public" } },
+      ...sharedScopesFor(reader).map((scope) => ({ key: "scope", match: { value: scope } })),
       {
         must: [
           { key: "scope", match: { value: "personal" } },
-          { key: "owner_user_id", match: { value: userId } },
+          { key: "owner_user_id", match: { value: reader.userId } },
         ],
       },
     ],
     min_should: 1,
   };
+}
+
+/** A mesma regra do filtro de vectores, para listar documentos a partir da base. */
+export function documentVisibleTo(
+  document: { scope: string | null; owner_user_id: string | null },
+  reader: KbReader,
+): boolean {
+  if (document.scope === "personal") return document.owner_user_id === reader.userId;
+  return (sharedScopesFor(reader) as string[]).includes(String(document.scope));
 }
 
 export type VectorHit = {
@@ -157,13 +179,13 @@ export async function search(
   vector: number[],
   options: {
     schoolId: string;
-    userId: string;
+    reader: KbReader;
     limit: number;
     scoreThreshold: number;
     documentId?: string;
   },
 ): Promise<VectorHit[]> {
-  const filter = buildSchoolFilter(options.schoolId, options.userId);
+  const filter = buildSchoolFilter(options.schoolId, options.reader);
   const body = {
     vector,
     limit: options.limit,

@@ -76,14 +76,18 @@ export function PlatformAdminGate({ children }: { children: React.ReactNode }) {
   }
 
   if (state === "unconfigured") {
+    // Na produção não se mostram caminhos nem comandos internos (análise 23, P1-1): a
+    // publicação recusa um ADMIN sem Supabase, por isso aqui só chega um build mal feito.
+    const production = process.env.NODE_ENV === "production";
     return (
       <div className="px-4 lg:px-6">
         <Card className="mx-auto max-w-lg">
           <CardHeader>
-            <CardTitle>Supabase em falta</CardTitle>
+            <CardTitle>{production ? "ADMIN indisponível" : "Supabase em falta"}</CardTitle>
             <CardDescription>
-              Configure `NEXT_PUBLIC_SUPABASE_URL` e a chave pública em `painel/admin/.env.local`
-              (use `npm run siga:sync-env` na raiz).
+              {production
+                ? "Esta publicação do ADMIN não tem a ligação ao Supabase. Avise a equipa técnica."
+                : "Configure `NEXT_PUBLIC_SUPABASE_URL` e a chave pública em `painel/admin/.env.local` (use `npm run siga:sync-env` na raiz)."}
             </CardDescription>
           </CardHeader>
         </Card>

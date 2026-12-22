@@ -62,6 +62,26 @@ aluno, e duas nem chegavam a correr na base SGA (função e colunas inexistentes
    `current_profile_role()` (devolve o código, `owner`/`treasury`, e é o da primeira
    escola) nem `current_school_id()` (primeira escola, não a da linha).
 
+6f. **Verificar um papel: qualquer papel da conta nessa escola** (análise 23, P2-1). Uma conta
+   pode ter vários papéis na mesma escola (Secretaria + Tesouraria, Professor + Encarregado).
+   Para autorizar, usar `private.sga_has_app_role(school_id, ARRAY['Administrador','Tesouraria'])`
+   (com `is_school_member(school_id)`, como em 6d), e não `private.sga_app_role(school_id) IN (…)`:
+   `sga_app_role` dá só o papel principal, pela ordem fixa Administrador > Secretaria >
+   Tesouraria > Professor > Encarregado > Aluno, e serve para mostrar ou para «é
+   Administrador?». O servidor faz o mesmo (`actingRole` em `sga-admin.ts`, ordem em
+   `APP_ROLE_PRECEDENCE`). O pacote `docs/agents/SIGA_aplicar_papeis_escola_2026-12-21.sql`
+   reescreve as verificações que já existem; a sua consulta final lista as funções que ainda
+   decidem pelo papel principal.
+
+6e. **Aplicações ligadas por OAuth (agentes de IA) não lêem nem gravam pela API** (análise
+   23, P1-2). O pacote `docs/agents/SIGA_aplicar_aplicacoes_oauth_2026-12-21.sql` põe em cada
+   tabela de `public` com RLS a política RESTRICTIVE «No OAuth apps»
+   (`(SELECT auth.jwt() ->> 'client_id') IS NULL`), e o portão `public.siga_api_pre_request`
+   (`pgrst.db_pre_request`) só lhes deixa ler `/class_groups`. Depois de aplicado: **tabela
+   nova → voltar a correr o pacote** (a sonda de `SIGA_confirmar_migracoes.sql` volta a
+   «EM FALTA» até lá). Ferramenta nova do `/mcp` que leia outra tabela → acrescentá-la às duas
+   migrações e a `tests/security/oauth-apps-data-access.test.ts`.
+
 ## `CREATE TABLE IF NOT EXISTS` não corrige uma tabela que já existe
 
 Se a tabela existe com outra forma, `CREATE TABLE IF NOT EXISTS` não faz nada **e não dá

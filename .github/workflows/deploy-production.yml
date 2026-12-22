@@ -51,8 +51,8 @@ jobs:
     env:
       NODE_OPTIONS: --max-old-space-size=6144
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.4"
       - run: bun install --frozen-lockfile
@@ -135,6 +135,20 @@ jobs:
             echo "::error::A Cloudflare não aceita este token (estado: ${status:-desconhecido}; ${errors:-sem resposta}). Crie um token novo em Cloudflare → My Profile → API Tokens e guarde-o em $where."
             exit 1
           fi
+          # Validade à vista em cada publicação e aviso 14 dias antes (análise 23, P1-4): de
+          # 22/11 a 19/12 a publicação parou com o token recusado e só se soube pela issue.
+          expires="$(printf '%s' "$body" | jq -r '.result.expires_on // empty' 2>/dev/null || true)"
+          if [ -n "$expires" ] && expires_at="$(date -u -d "$expires" +%s 2>/dev/null)"; then
+            days_left=$(( (expires_at - $(date -u +%s)) / 86400 ))
+            echo "O token expira a $expires (faltam $days_left dias)."
+            echo "Token da Cloudflare: expira a $expires (faltam $days_left dias)." >> "$GITHUB_STEP_SUMMARY"
+            if [ "$days_left" -le 14 ]; then
+              echo "::warning::O token da Cloudflare expira a $expires (faltam $days_left dias). Crie um novo e guarde-o em $where antes disso, ou a publicação pára."
+            fi
+          else
+            echo "O token não tem data de expiração na Cloudflare."
+            echo "Token da Cloudflare: sem data de expiração." >> "$GITHUB_STEP_SUMMARY"
+          fi
           account="$(curl -sS --max-time 20 -H "Authorization: Bearer $token" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID" | jq -r '.success' 2>/dev/null || true)"
           if [ "$account" != "true" ]; then
             echo "::error::O token está activo mas não tem acesso à conta CLOUDFLARE_ACCOUNT_ID. Em Account Resources do token, escolha a conta do SIGA."
@@ -142,13 +156,13 @@ jobs:
           fi
           echo "Token activo e com acesso à conta."
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "24"
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.4"
 
@@ -272,3 +286,15 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/siga/check-schema-contract.mjs
+
+      # Análise 23, P1-1: de 30/10 a 21/12/2026 o ADMIN respondeu 200 com «Supabase em falta»
+      # e nenhuma publicação o acusou. Só GET: lê os scripts do ADMIN no ar e confirma o
+      # endereço do Supabase e a chave publicável (e nenhuma chave secreta). Fica no fim para
+      # não saltar outros passos; o SIGA já está publicado, por isso a vigilância não repete.
+      - name: ADMIN publicado tem a configuração do Supabase
+        if: ${{ !inputs.apps || inputs.apps == 'all' || contains(inputs.apps, 'admin') }}
+        env:
+          ADMIN_URL: ${{ vars.ADMIN_URL || 'https://siga-admin.pages.dev' }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || secrets.SUPABASE_URL || 'https://xodgfmxiaunpamctfeea.supabase.co' }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_NSqtGz5zxP_EngLuNj00Og_y3V4D4td' }}
+        run: node scripts/siga/check-admin-published.mjs

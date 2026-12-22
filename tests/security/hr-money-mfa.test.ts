@@ -129,19 +129,22 @@ describe("papel do RH pela escola da linha (20260930200000)", () => {
 
   it("sga_app_role(school_id) numa política vai sempre com is_school_member(school_id)", () => {
     // Para quem não é membro da escola, sga_app_role devolve o cargo global do perfil:
-    // sem a verificação de membro, um Administrador de outra escola passaria.
+    // sem a verificação de membro, um Administrador de outra escola passaria. O mesmo para
+    // sga_has_app_role(school_id, …) (análise 23, P2-1).
     const unguarded = snapshot.politicas
       .filter((p) => {
         const expr = `${p.usando} ${p.verificando}`;
         return (
-          /sga_app_role\(school_id\)/.test(expr) &&
+          /sga_(?:has_)?app_role\(school_id[,)]/.test(expr) &&
           // `user_member_school_ids()` é o mesmo teste (membro activo) escrito para o planeador
           // avaliar uma só vez; a produção reescreveu assim as políticas a 04/10.
           !/is_school_member\(school_id\)|user_member_school_ids\(\)/.test(expr)
         );
       })
       .map((p) => `${p.tabela}: ${p.politica}`);
-    expect(snapshot.politicas.some((p) => /sga_app_role\(school_id\)/.test(p.usando))).toBe(true);
+    expect(
+      snapshot.politicas.some((p) => /sga_(?:has_)?app_role\(school_id[,)]/.test(p.usando)),
+    ).toBe(true);
     expect(unguarded).toEqual([]);
   });
 });

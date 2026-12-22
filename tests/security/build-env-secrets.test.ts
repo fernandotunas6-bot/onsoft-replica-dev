@@ -61,7 +61,12 @@ describe("ambiente dos builds sem segredos", () => {
 
   it("os scripts de publicação dão aos builds o ambiente filtrado", () => {
     const all = read("scripts/deploy-all.mjs");
-    expect(all.match(/execSync\("npm run build", \{[^}]*env: buildEnv \}\)/g)).toHaveLength(4);
+    expect(all.match(/execSync\("npm run build", \{[^}]*env: buildEnv \}\)/g)).toHaveLength(3);
+    // ADMIN: o mesmo ambiente filtrado e só a configuração pública do Supabase, validada antes
+    // como publicável (análise 23, P1-1).
+    expect(all).toMatch(
+      /execSync\("npm run build", \{\s*cwd: adminDir,\s*stdio: "inherit",\s*env: \{ \.\.\.buildEnv, \.\.\.adminSupabaseEnv \},\s*\}\)/,
+    );
     expect(all).not.toMatch(/execSync\("npm run build", \{[^}]*env: mergedEnv/);
     expect(read("scripts/deploy-cf.mjs")).toMatch(
       /execSync\("npx vite build --mode production", \{\s*stdio: "inherit",\s*env: buildEnvWithoutSecrets\(/,

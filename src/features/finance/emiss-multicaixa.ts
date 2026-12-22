@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { schoolDateInDays } from "@/lib/school-date";
+
 /**
  * Referências EMIS/Multicaixa determinísticas (mesma fatura → mesma referência).
  * Confirmação automática via POST /api/finance/gateway/confirm quando o EMIS
@@ -91,9 +93,6 @@ export function generateMulticaixaReference(
   const referenceDigits = `${raw8}${checkDigit}`;
   const formattedRef = `${referenceDigits.slice(0, 3)} ${referenceDigits.slice(3, 6)} ${referenceDigits.slice(6, 9)}`;
 
-  const expDate = new Date();
-  expDate.setDate(expDate.getDate() + expiryDays);
-
   // Sem QR: a EMIS não publica um formato de QR para referências, e um texto
   // `EMIS|ENT:…|REF:…` inventado aqui pareceria um QR de pagamento que nenhum
   // terminal lê. O QR de pagamento real vem do fornecedor (FINANCE_MASTER_2026.md).
@@ -106,7 +105,8 @@ export function generateMulticaixaReference(
       currency: "AOA",
     }).format(amount),
     amountNumber: amount,
-    expiresAt: expDate.toISOString().split("T")[0] ?? expDate.toISOString(),
+    // Dia de Luanda: em UTC, entre as 00:00 e a 01:00 a validade saía com um dia a menos.
+    expiresAt: schoolDateInDays(expiryDays),
     status: "pending",
   };
 }

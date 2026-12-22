@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   agenda: vi.fn(),
   guard: vi.fn(),
+  writeGuard: vi.fn(),
   db: { from: vi.fn() },
   upsert: vi.fn(),
   teacherId: "teacher" as string | null,
@@ -27,6 +28,7 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth:
 vi.mock("@/integrations/supabase/sga-admin", () => ({
   loadSgaAdminClient: async () => state.db,
   requireSgaWriterFor: state.guard,
+  requireSgaWriterForWrite: state.writeGuard,
 }));
 vi.mock("@/integrations/supabase/paged-client", () => ({ pagedReadClient: (db: unknown) => db }));
 vi.mock("@/features/auth/server", () => ({
@@ -61,6 +63,7 @@ beforeEach(() => {
   state.sessions = [];
   state.readError = null;
   state.guard.mockResolvedValue({ schoolId: "school", appRole: "Professor" });
+  state.writeGuard.mockResolvedValue({ schoolId: "school", appRole: "Professor" });
   state.agenda.mockResolvedValue([
     {
       start: "2026-11-01T08:00:00+01:00",
@@ -194,6 +197,13 @@ describe("chamada usa a agenda publicada", () => {
   it("interrompe a preparação se a leitura das sessões falhar", async () => {
     state.readError = { message: "connection refused" };
     await expect(handler(request)).rejects.toThrow(/verificar/);
+    expect(state.upsert).not.toHaveBeenCalled();
+  });
+  it("sem guarda de escrita não cria sessões: a aula ainda sem chamada fica de fora", async () => {
+    // Análise 23, P3-3: escola suspensa ou conta só com «Leitura» em Pedagógica.
+    state.writeGuard.mockRejectedValue(new Error("Sem permissão para esta operação na escola."));
+    const result = await handler(request);
+    expect(result.sessions).toEqual([]);
     expect(state.upsert).not.toHaveBeenCalled();
   });
   it("não devolve o ID de um slot como se a escrita tivesse criado uma sessão", async () => {

@@ -130,9 +130,14 @@ export async function getAppyPayCharge(id: string): Promise<AppyPayCharge | null
   return normalize((await res.json()) as Record<string, unknown>);
 }
 
+const ID_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
 export function newMerchantTransactionId() {
-  // Máx. 15 caracteres alfanuméricos.
+  // Máx. 15 caracteres alfanuméricos: «S», o instante (8 em base 36) e 6 aleatórios. Os
+  // aleatórios vêm do gerador criptográfico (antes um não criptográfico, análise 23, P2-6): o
+  // identificador é a prova de que uma cobrança remota é desta factura.
   const t = Date.now().toString(36).toUpperCase();
-  const r = Math.random().toString(36).slice(2, 8).toUpperCase();
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  const r = Array.from(bytes, (b) => ID_ALPHABET[b % ID_ALPHABET.length]).join("");
   return `S${t}${r}`.replace(/[^A-Z0-9]/g, "").slice(0, 15);
 }

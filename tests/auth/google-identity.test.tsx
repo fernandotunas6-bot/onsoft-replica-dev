@@ -7,6 +7,7 @@ import {
   createGoogleIdentityNonce,
   isGoogleIdentityOriginAllowed,
 } from "@/components/auth/GoogleIdentityButton";
+import { googleButtonWidth } from "@/components/auth/google-button-width";
 
 const googleAuth = vi.hoisted(() => ({ signInWithIdToken: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: googleAuth } }));
@@ -111,5 +112,46 @@ describe("login Google com identidade SIGA Plus", () => {
     );
     expect(screen.getByText("OAuth anterior")).toBeTruthy();
     expect(screen.queryByTestId("google-identity-button")).toBeNull();
+  });
+
+  it("o botão cabe no telemóvel: largura do contentor visível, limitada ao ecrã (análise 23, P2-7)", () => {
+    // Contentor ainda sem medida: antes pedia 360 e o iframe de 380 px alargava a página.
+    for (const viewport of [320, 360, 375, 390, 412]) {
+      const width = googleButtonWidth(0, viewport);
+      expect(width + 20, `ecrã de ${viewport}px`).toBeLessThanOrEqual(viewport - 48);
+    }
+    // Contentor medido: nunca mais largo do que ele (descontado o excesso do iframe).
+    expect(googleButtonWidth(300, 1280)).toBe(280);
+    // Limites do GIS.
+    expect(googleButtonWidth(1200, 1920)).toBe(400);
+    expect(googleButtonWidth(150, 200)).toBe(200);
+  });
+
+  it("pede o botão em português e com a largura medida", async () => {
+    vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "public-client.apps.googleusercontent.com");
+    vi.stubEnv("VITE_GOOGLE_ALLOWED_ORIGINS", window.location.origin);
+    const renderButton = vi.fn(
+      (element: HTMLElement, _options: { locale: string; width: number }) => {
+        const button = document.createElement("button");
+        button.textContent = "Botão Google oficial";
+        element.appendChild(button);
+      },
+    );
+    Object.defineProperty(window, "google", {
+      configurable: true,
+      value: { accounts: { id: { initialize: vi.fn(), renderButton } } },
+    });
+    render(
+      <GoogleIdentityButton
+        mode="signin"
+        disabled={false}
+        fallback={<button type="button">OAuth anterior</button>}
+        onError={vi.fn()}
+      />,
+    );
+    await screen.findByText("Botão Google oficial");
+    const options = renderButton.mock.calls[0]?.[1];
+    expect(options?.locale).toBe("pt-PT");
+    expect(options?.width).toBe(googleButtonWidth(0, window.innerWidth));
   });
 });

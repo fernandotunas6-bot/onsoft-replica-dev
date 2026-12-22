@@ -358,7 +358,20 @@ export const listTeacherAttendanceSessions = createServerFn({ method: "GET" })
       (slot: { id: string; class_subject_id: string }) =>
         csMap.has(slot.class_subject_id) && !sessionBySlotMap.has(slot.id),
     );
-    if (missing.length) {
+    // Criar as sessões é escrita: só com a guarda de escrita (escola que grava, conta sem
+    // «Leitura» apenas). Sem ela, a lista mostra as aulas que já têm chamada aberta, em vez
+    // de uma leitura gravar sessões vazias (análise 23, P3-3).
+    const canOpenSessions =
+      missing.length > 0 &&
+      (await requireSgaWriterForWrite("pedagogica", context.supabase, context.userId, [
+        "Administrador",
+        "Secretaria",
+        "Professor",
+      ]).then(
+        () => true,
+        () => false,
+      ));
+    if (canOpenSessions) {
       const { error: createError } = await db.from("siga_attendance_sessions").upsert(
         missing.map((slot) => {
           const cs = csMap.get(slot.class_subject_id)!;
@@ -466,6 +479,8 @@ export const listTeacherAttendanceSessions = createServerFn({ method: "GET" })
       if (!cs) continue;
 
       const existing = sessionBySlotMap.get(slot.id);
+      // Sem permissão para abrir a chamada, a aula ainda sem sessão fica de fora.
+      if (!existing && !canOpenSessions) continue;
       if (!existing)
         throw new Error(
           "Não foi possível confirmar a sessão de presença. Volte a carregar as aulas.",
@@ -628,6 +643,19 @@ export const getAttendanceCallSheet = createServerFn({ method: "GET" })
             throw new Error("Não tem permissão para abrir a chamada de outro professor.");
           }
         }
+
+        // Abrir a chamada grava uma sessão: pede a guarda de escrita, como gravar a chamada.
+        // Uma escola suspensa ou uma conta só com «Leitura» em Pedagógica não cria sessões
+        // vazias a partir de uma leitura (análise 23, P3-3).
+        await requireSgaWriterForWrite("pedagogica", context.supabase, context.userId, [
+          "Administrador",
+          "Secretaria",
+          "Professor",
+        ]).catch(() => {
+          throw new Error(
+            "Ainda não há chamada aberta para esta aula, e esta conta não a pode abrir.",
+          );
+        });
 
         // Com tempo no horário nesse dia, a sessão fica ligada a ele (hora, sala e o
         // índice único por tempo e dia); sem horário, abre-se uma sessão avulsa.

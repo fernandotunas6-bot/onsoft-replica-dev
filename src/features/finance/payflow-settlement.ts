@@ -63,6 +63,27 @@ export async function applyPayflowSettlement(input: PayflowSettlementInput) {
       externalId: input.payment_id,
     });
     if (settled.alreadyPaid) {
+      if (settled.duplicate) {
+        // Outro pagamento já tinha liquidado a fatura: este entrou a mais e não tem recibo.
+        reportSigaError(
+          "finance.settlement.duplicate",
+          new Error("Pagamento PayFlow com a fatura já liquidada."),
+          {
+            module: "finance",
+            action: "payflow.settle",
+            school_id: input.school_id,
+            invoice_id: input.invoice_id,
+            payment_id: input.payment_id,
+            amount_cents: Math.round(amountKz * 100),
+          },
+        );
+        return {
+          ok: true as const,
+          status: 200,
+          message: "Fatura já estava liquidada no SIGA: pagamento a mais, por devolver.",
+          idempotent: false,
+        };
+      }
       return {
         ok: true as const,
         status: 200,

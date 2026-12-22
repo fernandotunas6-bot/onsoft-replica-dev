@@ -109,8 +109,10 @@ retenção das conversas.
   leitor de operadores de texto para o PDF — sem dependências novas), por isso o servidor
   recebe texto e nunca o binário. **PDF digitalizado não serve:** não há reconhecimento
   óptico, e um PDF sem texto ou com tipos de letra em subconjunto é recusado com instruções,
-  em vez de indexar lixo que a IA depois citaria. Âmbitos: pessoal (só o dono), escola,
-  público da escola. Só administração e secretaria carregam documentos institucionais.
+  em vez de indexar lixo que a IA depois citaria. Âmbitos: «Só eu» (`personal`, só o dono),
+  «Equipa da escola» (`school`, só administração, secretaria, tesouraria e professores) e
+  «Toda a comunidade» (`public`, também alunos e encarregados). Só administração e secretaria
+  carregam documentos institucionais.
 - **Métricas:** perguntas nas últimas 24 h e 7 dias, tempo médio e modelos usados, em
   `Configurações → SIGA AI`.
 
@@ -159,8 +161,10 @@ acumulem.
 ## Segurança
 
 - Todos os pedidos passam por `requireSupabaseAuth` e por membership activa.
-- Isolamento entre escolas em `buildSchoolFilter`, com teste próprio
-  (`tests/siga-ai/isolation.test.ts`).
+- Isolamento entre escolas e entre perfis em `buildSchoolFilter`, com teste próprio
+  (`tests/siga-ai/isolation.test.ts`). O âmbito `school` só entra nas respostas e na lista de
+  documentos de quem tem um cargo da equipa (`aiReaderFor`); alunos, encarregados e membros sem
+  cargo conhecido vêem só `public` e os seus pessoais (análise 23, P2-2).
 - Documentos recuperados são tratados como dados não confiáveis
   (`sanitizeContextText` + regra explícita no prompt).
 - A IA **não altera** notas, matrículas, propinas, presenças nem dados pessoais:

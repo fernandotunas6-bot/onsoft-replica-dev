@@ -95,6 +95,13 @@
 5. O cliente partilhado e o middleware autenticado aceitam apenas chaves `sb_publishable_`
    ou a chave legada `anon`; chaves `sb_secret_`/`service_role` são recusadas antes de criar
    o cliente Supabase.
+6. Um script em linha só corre com autorização da CSP (análise 23, P1-3): a sessão está num
+   cookie que o JavaScript de qualquer página de `*.portal-siga.com` lê.
+   - **SIGA:** nonce por pedido (`src/lib/csp.ts`, `src/router.tsx`), sem `'unsafe-inline'`,
+     ainda em modo de relatório. Nada de `onclick=` nem `<script>` em HTML escrito à mão.
+   - **WEB, ADMIN e DOC:** obrigatória, com o hash dos scripts de cada página, posta no fim do
+     `npm run build` (`scripts/siga/static-csp.mjs`). Uma origem nova entra em `APPS`.
+   - **Websites das escolas:** obrigatória, `script-src 'self'` e o beacon da Cloudflare.
 
 > Estado de integração: Pessoas, Alunos, Documentos e emissão/leitura/pagamento do Financeiro usam funções servidor protegidas por
 > `requireSupabaseAuth`, RLS e validação Zod. O `AuthGate` envolve o `Outlet` na raiz do router:
@@ -134,9 +141,37 @@
 - **Correcções de 21/12/2026** (overrides na raiz, só versões com mais de 24 h): `vite` 8.2.6,
   `cross-spawn` 7.1.2, `dompurify` 3.5.1, `ws` 8.23.4, `websocket-driver` 0.8.3; no
   `painel/web` `react-router` 7.18.8 e `vite` 7.3.8; no template `desktop/` `vite` 8.3.8 e
-  `cross-spawn` 7.1.2.
+  `cross-spawn` 7.1.2. No `painel/admin`, `next` 16.5.3; no `painel/payflow`,
+  `react-server-dom-webpack` 19.2.9, `next` 16.5.3, `vite` 8.2.6, `@cloudflare/vite-plugin`
+  1.72.3 e `wrangler` 4.175.0 (locks refeitos com `npm … --before=<agora − 24 h>`, porque o
+  npm não lê o `bunfig.toml`).
+- **Correcções de 22/12/2026:** `papaparse` 5.7.2 (GHSA-2m3w-6mh6-8j3w: um CSV com aspas podia
+  prender a importação) e `parse5` 8.1.1 (GHSA-wp8c-jm64-5g84, só nos testes), na raiz com o
+  `jsdom` 27.4.0 e no lock de `desktop/`.
 - **Scan semanal agendado** (segundas, 04:00 UTC): repete a auditoria de dependências, gera `reports/security/*` e publica como artefacto; falha se surgirem novos problemas.
 - Relatórios anteriores ficam disponíveis nos artefactos de cada execução.
+- O servidor de desenvolvimento ouve só em `localhost` (`vite.config.ts`); `npm run dev:lan`
+  abre-o à rede local, quando for preciso testar noutro aparelho.
+- **Painéis (`npm audit --audit-level=high`) com as dependências de desenvolvimento.** No
+  PayFlow, o `vinext`, o `react-server-dom-webpack` e o `vite` estão em `devDependencies` mas
+  vão dentro do Worker: com `--omit=dev`, a execução remota nos Server Components
+  (GHSA-xqc2-xf4c-x3h3, `react-server-dom-webpack` < 19.2.9) passou despercebida (análise 23,
+  P2-5). Excepção: o DOC, cujo `vitepress` 1.6.4 (último estável) traz o vite 5; a crítica
+  dele só existe com o servidor de desenvolvimento exposto na rede (`vitepress dev` ouve em
+  `localhost`) e a produção é HTML estático. Tirar a excepção quando o vitepress 2 for estável.
+- **Acções do GitHub fixadas por SHA** (análise 22, P2-2; análise 23, P3-7). Cada `uses:` aponta
+  para o commit que a etiqueta tinha a 21/12/2026, com a versão em comentário
+  (`actions/checkout@<sha> # v4.4.0`); `tests/security/workflow-action-pins.test.ts` recusa
+  etiquetas soltas. Para actualizar: `git ls-remote https://github.com/<dono>/<acção>` e trocar
+  o SHA e o comentário (numa etiqueta anotada, o commit é a linha `^{}`). O `rust-toolchain`
+  leva `toolchain: stable` explícito, porque a referência deixou de dizer a toolchain.
+  **Pendente:** as versões fixadas correm em Node 20, que o GitHub descontinuou (o runner
+  corre-as em Node 24). Subir para as majors em Node 24 (checkout v5+, setup-node v5+,
+  upload-artifact v5+) muda comportamento (credenciais do checkout, cache automática do
+  setup-node) e tem de ser validado workflow a workflow, a começar pelo CI.
+- O PayFlow fixa a `compatibility_date` do Worker (`painel/payflow/vite.config.ts`): sem ela,
+  cada subida do plugin da Cloudflare mudava o runtime da produção para a data do workerd
+  instalado.
 
 ## 6. Testes de segurança da base de dados
 

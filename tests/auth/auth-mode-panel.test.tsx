@@ -33,7 +33,8 @@ afterEach(cleanup);
 describe("login e registo no mesmo painel", () => {
   it("troca por links, mantém o painel e os dados do login, e move o foco para o formulário activo", async () => {
     const { container } = renderGate(<AuthGate sessionHint={false}>Área da escola</AuthGate>);
-    await screen.findByRole("heading", { name: "Iniciar sessão" });
+    // O título do formulário é o h1 da página (análise 23, P3-7).
+    await screen.findByRole("heading", { level: 1, name: "Iniciar sessão" });
     const panel = container.querySelector("[data-auth-panel]");
     const email = screen.getByLabelText("Email ou Nº de BI / NIF") as HTMLInputElement;
     const password = screen.getByLabelText("Senha", { exact: true }) as HTMLInputElement;
@@ -43,7 +44,7 @@ describe("login e registo no mesmo painel", () => {
     expect(password.type).toBe("text");
 
     fireEvent.click(screen.getByRole("link", { name: "Criar conta" }));
-    expect(screen.getByRole("heading", { name: "Criar conta SIGA Plus" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Criar conta SIGA Plus" })).toBeTruthy();
     expect(container.querySelector("[data-auth-panel]")).toBe(panel);
     expect(document.activeElement).toBe(screen.getByLabelText("Nome completo"));
     expect(screen.queryByRole("tablist")).toBeNull();
