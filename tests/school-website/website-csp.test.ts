@@ -61,17 +61,17 @@ const directives = (policy: string) =>
   new Map(policy.split("; ").map((entry) => [entry.split(" ")[0], entry] as const));
 
 describe("CSP do website escolar", () => {
-  it("é a do SIGA mais o Google Fonts e o beacon da Cloudflare, e nada mais", () => {
+  it("é a do SIGA mais o Google Fonts, e nada mais", () => {
     const siga = directives(CONTENT_SECURITY_POLICY);
     const website = directives(SCHOOL_WEBSITE_CONTENT_SECURITY_POLICY);
     expect([...website.keys()]).toEqual([...siga.keys()]);
-    // O beacon de métricas que a Cloudflare injecta (análise 23, P3-5).
     const extras: Record<string, string> = {
-      "script-src": " https://static.cloudflareinsights.com",
       "style-src": " https://fonts.googleapis.com",
       "font-src": " https://fonts.gstatic.com",
-      "connect-src": " https://cloudflareinsights.com",
     };
+    // O beacon de métricas que a Cloudflare injecta (análise 23, P3-5) já vem da do SIGA.
+    expect(website.get("script-src")).toContain(" https://static.cloudflareinsights.com");
+    expect(website.get("connect-src")).toContain(" https://cloudflareinsights.com");
     for (const [name, entry] of website) {
       expect(entry, name).toBe(`${siga.get(name)}${extras[name] ?? ""}`);
     }

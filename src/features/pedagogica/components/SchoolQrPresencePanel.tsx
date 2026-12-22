@@ -699,10 +699,16 @@ function PrintableQrButton({ disabled }: { disabled: boolean }) {
 <div id="qr"></div>
 <p>Abra o SIGA no telemóvel → <strong>Ler QR da escola</strong>.</p>
 <p class="small">Só vale dentro da escola (localização). Fotografias deste QR fora da escola ficam para a Direcção rever.</p>
-<script>window.onload=function(){setTimeout(function(){window.print()},300)}</script></body></html>`);
+</body></html>`);
       popup.document.close();
       // Imagem pelo DOM (impressa como conteúdo, ao contrário de um fundo CSS).
       const qr = popup.document.createElement("img");
+      // Imprime-se daqui, com o QR já carregado: a janela herda a CSP do SIGA, que não
+      // deixa correr scripts em linha.
+      qr.onload = () => {
+        popup.focus();
+        popup.print();
+      };
       qr.src = result.image;
       qr.alt = "QR de presença";
       popup.document.getElementById("qr")?.appendChild(qr);

@@ -4,20 +4,25 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
-import { CSP_REPORT_PATH, handleCspReport } from "./lib/csp";
+import { CSP_REPORT_PATH, handleCspReport, newCspNonce } from "./lib/csp";
 import { withSecurityHeaders } from "./lib/security-headers";
-import { installKeepAlive, installRequestIdSource } from "./lib/execution-context";
+import {
+  installCspNonceSource,
+  installKeepAlive,
+  installRequestIdSource,
+} from "./lib/execution-context";
 import { REQUEST_ID_HEADER, acceptRequestId, newRequestId } from "./lib/request-id";
 import { apiMethodNotAllowed } from "@/lib/api-method-not-allowed";
 
 type ExecutionContext = { waitUntil?: (promise: Promise<unknown>) => void };
-type RequestStore = { ctx: ExecutionContext; requestId: string };
+type RequestStore = { ctx: ExecutionContext; requestId: string; cspNonce: string };
 
 // `ctx` do pedido em curso, para `keepAlive` (alertas) o encontrar sem o passar à mão,
-// e o ID de correlação, para os logs e a auditoria o levarem.
+// o ID de correlação, para os logs e a auditoria o levarem, e o nonce da CSP da página.
 const requestContext = new AsyncLocalStorage<RequestStore>();
 installKeepAlive((promise) => requestContext.getStore()?.ctx.waitUntil?.(promise));
 installRequestIdSource(() => requestContext.getStore()?.requestId);
+installCspNonceSource(() => requestContext.getStore()?.cspNonce);
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -63,7 +68,11 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     const requestId = acceptRequestId(request.headers.get(REQUEST_ID_HEADER)) ?? newRequestId();
-    const store = { ctx: (ctx ?? {}) as ExecutionContext, requestId };
+    const store = {
+      ctx: (ctx ?? {}) as ExecutionContext,
+      requestId,
+      cspNonce: newCspNonce(),
+    };
     const response = await requestContext.run(store, () => handle(request, env, ctx));
     return withTraceHeaders(response, requestId, releaseOf(env));
   },

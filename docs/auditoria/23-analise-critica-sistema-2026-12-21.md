@@ -518,3 +518,35 @@ contrato da publicação também o pede) e repetir todos os meses.
   nos casos relevantes.
 - Medido com Node 22 (o CI usa 24) e bun 1.4.4. Vitest, `tsc`, ESLint, estilo e acessibilidade
   sobre `a4ece25`; `bun audit` sobre `18731a0`, com lockfile igual ao de `a4ece25`.
+
+## Seguimento — correcções no ramo (21–22/12/2026)
+
+Pedido do proprietário: corrigir o ADMIN da produção primeiro e depois tudo. Ramo
+`claude/brave-hamilton-jx5cfg`. **Nada disto está na produção** enquanto o ramo não entrar na
+`main` e a versão no ar não for confirmada; nenhum SQL foi aplicado.
+
+| Achado   | Estado                          | O que mudou e o que falta                                                                                                                                                                                                                                         |
+| -------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1-1     | Corrigido no ramo               | O ADMIN constrói-se com a configuração do Supabase, a publicação pára se ela faltar no bundle e um passo final confirma-a no ar (`check-admin-published.mjs`). A 21/12 o ADMIN no ar ainda falhava essa verificação.                                              |
+| P1-2     | Parcial; SQL por aplicar        | Consentimento honesto e «Aplicações ligadas» com Revogar. Por aplicar: `docs/agents/SIGA_aplicar_aplicacoes_oauth_2026-12-21.sql`. **Proprietário:** desligar o registo dinâmico no Supabase.                                                                     |
+| P1-3     | Parcial                         | ADMIN, WEB e DOC com CSP de scripts **obrigatória** (`static-csp.mjs`). SIGA com nonce por pedido, sem `'unsafe-inline'`, ainda em relatório. Falta: impô-la no SIGA, a sessão fora do alcance do JavaScript e a origem do Worker `siga-plus` (**proprietário**). |
+| P1-4     | Parcial                         | Playwright em `ubuntu-24.04`, aviso da validade do token da Cloudflare, datas reais do PayFlow. Falta o alerta fora do GitHub (**proprietário** escolhe o canal).                                                                                                 |
+| P1-5     | Aberto                          | **Proprietário:** rodar a chave secreta do Supabase; publicar ou desligar o `siga-yft`.                                                                                                                                                                           |
+| P2-1     | Servidor feito; SQL por aplicar | Uma só precedência de papéis no servidor. Por aplicar: `docs/agents/SIGA_aplicar_papeis_escola_2026-12-21.sql`.                                                                                                                                                   |
+| P2-2     | Corrigido no ramo               | Documentos «da escola» do SIGA AI só para a equipa.                                                                                                                                                                                                               |
+| P2-3     | Corrigido no ramo               | O editor do Windows vem do certificado. Falta o certificado (**proprietário**).                                                                                                                                                                                   |
+| P2-4     | Aberto                          | As doze funções só se recapturam com acesso de leitura à base.                                                                                                                                                                                                    |
+| P2-5     | Corrigido no ramo               | Sem altas nem críticas na raiz e nos painéis, com duas excepções escritas em `docs/SECURITY.md`. O PayFlow levava também o RSC 19.2.8 (GHSA-xqc2-xf4c-x3h3), que o CI não via; está em 19.2.9.                                                                    |
+| P2-6     | Corrigido no ramo               | Pagamento AppyPay em duplicado, revisão e identificador.                                                                                                                                                                                                          |
+| P2-7     | Corrigido no ramo               | O botão Google cabe no telemóvel.                                                                                                                                                                                                                                 |
+| P3-1 a 5 | Corrigido no ramo               | Limite do login por conta normalizada, navegação do Electron, guarda de escrita nas presenças, teste sem build, métricas nos websites.                                                                                                                            |
+| P3-6     | Aberto                          | O retrato da produção precisa de acesso de leitura à base.                                                                                                                                                                                                        |
+| P3-7     | Corrigido no ramo               | Validade EMIS em dias de Luanda, directório académico sem colunas a mais, citação do chat confirmada, títulos da entrada, acções do GitHub fixadas por SHA.                                                                                                       |
+
+**CSP: como foi verificada.** No Chromium, com o beacon da Cloudflare simulado e a rede externa
+bloqueada: 112 páginas dos estáticos, com e sem política, iguais depois de carregadas (só o Zod experimenta
+`eval` e segue sem ele); 73 rotas do SIGA **sem sessão**, com a política em relatório e imposta,
+0 violações. Um script em linha, um `onerror` e um script de outro domínio injectados correm sem
+política e param com ela. **Antes de a impor no SIGA:** ler os relatórios da produção com
+sessões reais (os ecrãs depois da entrada não foram vistos) e resolver a pré-visualização do
+Estúdio do website, um `srcDoc` que herda a política da página e usa um nonce próprio.

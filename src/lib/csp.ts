@@ -18,16 +18,33 @@ import { readJsonBodyLimited } from "./read-json-body";
  * A letra (Inter) é servida pelo próprio SIGA, em /fonts/inter.
  * As integrações (Zoom, Moodle, WhatsApp…) só abrem separadores, não precisam.
  *
- * `script-src` mantém 'unsafe-inline' porque o TanStack Start injecta scripts
- * inline na hidratação; tirá-lo exige nonces.
+ * Os scripts em linha que o TanStack Start escreve na hidratação levam um nonce por pedido
+ * (`newCspNonce`, `execution-context.ts`, `router.tsx`): `script-src` já não tem
+ * 'unsafe-inline', que deixava correr também o script de um XSS (análise 23, P1-3).
+ *
+ * Antes de passar a obrigatória: relatórios limpos na produção e o Estúdio do website, cuja
+ * pré-visualização (`srcDoc`) herda a política da página e usa um nonce próprio
+ * (`school-website/studio/selection.ts`).
  */
 export const CSP_REPORT_PATH = "/api/public/csp-report";
 
 const HCAPTCHA = "https://hcaptcha.com https://*.hcaptcha.com";
 
+/**
+ * Métricas da Cloudflare (Web Analytics): a zona injecta `beacon.min.js` em todas as páginas
+ * de `*.portal-siga.com` e o beacon envia para `cloudflareinsights.com`. Fora da política, os
+ * sites das escolas não contavam visitas (análise 23, P3-5) e cada página do SIGA mandava um
+ * relatório, que nunca ficariam limpos. É servido pela Cloudflare, sem conteúdo de terceiros.
+ */
+const CLOUDFLARE_BEACON_SCRIPT = "https://static.cloudflareinsights.com";
+const CLOUDFLARE_BEACON_CONNECT = "https://cloudflareinsights.com";
+
 const DIRECTIVES: ReadonlyArray<readonly [string, string]> = [
   ["default-src", "'self'"],
-  ["script-src", `'self' 'unsafe-inline' https://accounts.google.com/gsi/client ${HCAPTCHA}`],
+  [
+    "script-src",
+    `'self' ${CLOUDFLARE_BEACON_SCRIPT} https://accounts.google.com/gsi/client ${HCAPTCHA}`,
+  ],
   ["style-src", `'self' 'unsafe-inline' https://accounts.google.com/gsi/style ${HCAPTCHA}`],
   ["font-src", "'self' data:"],
   ["img-src", "'self' data: blob: https:"],
@@ -42,6 +59,7 @@ const DIRECTIVES: ReadonlyArray<readonly [string, string]> = [
       "https://accounts.google.com/gsi/",
       "https://api.pwnedpasswords.com",
       "https://api.github.com",
+      CLOUDFLARE_BEACON_CONNECT,
       HCAPTCHA,
     ].join(" "),
   ],
@@ -66,24 +84,32 @@ function policyWith(extra: Readonly<Record<string, string>> = {}): string {
 export const CONTENT_SECURITY_POLICY = policyWith();
 
 /**
+ * Script em linha do `<head>` (`__root.tsx`), antes do código da app. O Zod 4 experimenta
+ * `new Function("")` para saber se pode compilar esquemas; sem 'unsafe-eval' a resposta é
+ * sempre não, e cada página mandava um relatório falso. `jitless` salta a experiência.
+ * Não serve chamar `z.config` num módulo: os blocos do bundle com esquemas correm antes dele.
+ */
+export const ZOD_WITHOUT_EVAL = "(globalThis.__zod_globalConfig??={}).jitless=true";
+
+/** 128 bits aleatórios por resposta: quem injecta um script não o consegue adivinhar. */
+export function newCspNonce(): string {
+  return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
+}
+
+/** A política de uma página: a de cima mais o nonce dos scripts em linha desse pedido. */
+export function contentSecurityPolicyFor(nonce: string | null): string {
+  return nonce ? policyWith({ "script-src": `'nonce-${nonce}'` }) : CONTENT_SECURITY_POLICY;
+}
+
+/**
  * Política das páginas do website escolar (`school-website/site-http.ts`): a do SIGA,
  * mais o Google Fonts, de onde o modelo de `painel/escolas` carrega DM Sans e Manrope.
  * Com a política do SIGA, cada página vista mandava 9 relatórios (a folha e 8 ficheiros
  * de letra): 9 pedidos ao Worker por visita, e relatórios que nunca ficariam limpos.
  */
-/**
- * Métricas da Cloudflare (Web Analytics): a zona injecta `beacon.min.js` nas páginas e o
- * beacon envia para `cloudflareinsights.com`. Sem isto, a política obrigatória bloqueava-o
- * e os sites das escolas não contavam visitas (análise 23, P3-5; o `escola.` já o permite).
- */
-const CLOUDFLARE_BEACON_SCRIPT = "https://static.cloudflareinsights.com";
-const CLOUDFLARE_BEACON_CONNECT = "https://cloudflareinsights.com";
-
 export const SCHOOL_WEBSITE_CONTENT_SECURITY_POLICY = policyWith({
-  "script-src": CLOUDFLARE_BEACON_SCRIPT,
   "style-src": "https://fonts.googleapis.com",
   "font-src": "https://fonts.gstatic.com",
-  "connect-src": CLOUDFLARE_BEACON_CONNECT,
 });
 
 /**

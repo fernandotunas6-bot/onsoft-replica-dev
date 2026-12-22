@@ -1,6 +1,7 @@
 import { MutationCache, QueryCache, QueryClient, keepPreviousData } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
+import { currentCspNonce } from "@/lib/execution-context";
 import { attachPerformanceSupervisor } from "@/lib/performance-supervisor";
 import { RouteErrorScreen } from "@/components/error/RouteErrorScreen";
 import { isSessionError, reportPossibleSessionError } from "@/lib/session-expiry";
@@ -55,6 +56,9 @@ export const getRouter = () => {
   const router = createRouter({
     routeTree,
     context: { queryClient },
+    // No Worker: o nonce da CSP deste pedido, para os scripts em linha da hidratação. No
+    // browser não há pedido e o TanStack lê-o da página (`meta[property=csp-nonce]`).
+    ssr: { nonce: currentCspNonce() ?? undefined },
     scrollRestoration: true,
     defaultPreload: "intent",
     defaultPreloadDelay: 0,

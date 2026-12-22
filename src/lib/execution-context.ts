@@ -44,3 +44,25 @@ export function currentRequestId(): string | null {
     return null;
   }
 }
+
+/**
+ * Nonce da CSP do pedido em curso (`csp.ts`): o router põe-no nos scripts em linha que o
+ * TanStack Start escreve e o cabeçalho diz que só esses correm. Sem pedido devolve `null`.
+ */
+type CspNonceSource = () => string | null | undefined;
+
+const CSP_NONCE_HOOK = "__sigaCspNonce";
+
+export function installCspNonceSource(source: CspNonceSource): void {
+  (globalThis as Record<string, unknown>)[CSP_NONCE_HOOK] = source;
+}
+
+export function currentCspNonce(): string | null {
+  const source = (globalThis as Record<string, unknown>)[CSP_NONCE_HOOK] as
+    CspNonceSource | undefined;
+  try {
+    return source?.() ?? null;
+  } catch {
+    return null;
+  }
+}

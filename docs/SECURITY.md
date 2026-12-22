@@ -95,6 +95,13 @@
 5. O cliente partilhado e o middleware autenticado aceitam apenas chaves `sb_publishable_`
    ou a chave legada `anon`; chaves `sb_secret_`/`service_role` são recusadas antes de criar
    o cliente Supabase.
+6. Um script em linha só corre com autorização da CSP (análise 23, P1-3): a sessão está num
+   cookie que o JavaScript de qualquer página de `*.portal-siga.com` lê.
+   - **SIGA:** nonce por pedido (`src/lib/csp.ts`, `src/router.tsx`), sem `'unsafe-inline'`,
+     ainda em modo de relatório. Nada de `onclick=` nem `<script>` em HTML escrito à mão.
+   - **WEB, ADMIN e DOC:** obrigatória, com o hash dos scripts de cada página, posta no fim do
+     `npm run build` (`scripts/siga/static-csp.mjs`). Uma origem nova entra em `APPS`.
+   - **Websites das escolas:** obrigatória, `script-src 'self'` e o beacon da Cloudflare.
 
 > Estado de integração: Pessoas, Alunos, Documentos e emissão/leitura/pagamento do Financeiro usam funções servidor protegidas por
 > `requireSupabaseAuth`, RLS e validação Zod. O `AuthGate` envolve o `Outlet` na raiz do router:

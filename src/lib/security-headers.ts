@@ -1,4 +1,5 @@
-import { CONTENT_SECURITY_POLICY } from "./csp";
+import { CONTENT_SECURITY_POLICY, contentSecurityPolicyFor } from "./csp";
+import { currentCspNonce } from "./execution-context";
 
 /**
  * Cabeçalhos de segurança em todas as respostas do Worker do SIGA (páginas e
@@ -12,7 +13,8 @@ import { CONTENT_SECURITY_POLICY } from "./csp";
  *   só para o próprio SIGA; microfone, pagamentos e USB desligados.
  *
  * - CSP em modo de relatório (ver `csp.ts`): não bloqueia nada, só regista o
- *   que bloquearia, até os relatórios estarem limpos.
+ *   que bloquearia, até os relatórios estarem limpos. Dentro de um pedido leva o
+ *   nonce dos scripts em linha dessa página (`withSecurityHeaders`).
  */
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
@@ -30,6 +32,11 @@ export function withSecurityHeaders(response: Response): Response {
   const missing = Object.entries(SECURITY_HEADERS).filter(([name]) => !response.headers.has(name));
   if (missing.length === 0) return response;
   const secured = new Response(response.body, response);
-  for (const [name, value] of missing) secured.headers.set(name, value);
+  for (const [name, value] of missing) {
+    secured.headers.set(
+      name,
+      value === CONTENT_SECURITY_POLICY ? contentSecurityPolicyFor(currentCspNonce()) : value,
+    );
+  }
   return secured;
 }
