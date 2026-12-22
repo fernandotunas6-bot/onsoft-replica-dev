@@ -53,7 +53,11 @@ defesa contra o roubo da sessão é não deixar correr código alheio na página
 - Os dados que entram nos e-mails são escapados antes de irem para o HTML.
 - A política de conteúdo (CSP) do SIGA está em **modo de relatório**: o navegador não
   bloqueia nada, só comunica o que bloquearia. Passa a obrigatória quando os relatórios
-  estiverem limpos.
+  estiverem limpos. Dos scripts escritos na página, só reconhece os que levam o código único
+  desse pedido.
+- No portal WEB, no Control Center e nesta documentação a política para scripts é
+  **obrigatória**: só correm os ficheiros da própria aplicação, os scripts que a construção
+  escreveu em cada página (reconhecidos pelo hash) e os serviços que a aplicação usa.
 
 ## No servidor
 

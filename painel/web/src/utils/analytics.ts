@@ -24,15 +24,13 @@ export const initGTM = (): void => {
   // Initialize dataLayer
   window.dataLayer = window.dataLayer || [];
 
-  // GTM script injection
+  window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+
+  // Ficheiro externo e não o excerto em linha da Google: a CSP do WEB só deixa correr
+  // ficheiros (scripts/siga/static-csp.mjs, que abre esta origem quando há VITE_GTM_ID).
   const gtmScript = document.createElement('script');
-  gtmScript.innerHTML = `
-    (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-    new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-    j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-    'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-    })(window,document,'script','dataLayer','${GTM_ID}');
-  `;
+  gtmScript.async = true;
+  gtmScript.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(GTM_ID)}`;
   document.head.appendChild(gtmScript);
 
   // GTM noscript fallback
