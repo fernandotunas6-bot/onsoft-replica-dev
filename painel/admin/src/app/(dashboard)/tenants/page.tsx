@@ -30,7 +30,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client"
-import { getCreateSchoolUrl, getSaasApiUrl, getSchoolPortalUrl, getSchoolWebsiteUrl } from "@/lib/ecosystem-urls"
+import { getCreateSchoolUrl, getSaasApiUrl, getSchoolPortalUrl, getSchoolWebsiteUrl, getSigaPlusUrl } from "@/lib/ecosystem-urls"
 import { setTenantStatus, syncSaasUsage } from "@/lib/saas-api"
 import {
   TenantSubscriptionDialog,
@@ -53,6 +53,7 @@ interface TenantRow {
   /** Cobranças pausadas ou escola pública isenta (mantido pelo servidor). */
   billing_exempt?: boolean | null
   billing_exempt_reason?: string | null
+  school_id?: string | null
 }
 
 interface Stats {
@@ -460,9 +461,16 @@ export default function TenantsPage() {
                               ) : null}
                               <DropdownMenuItem asChild>
                                 <a href={getSchoolPortalUrl(tenant.slug)} target="_blank" rel="noopener noreferrer">
-                                  Portal SIGA Plus <ExternalLink className="size-3" />
+                                  Portal da escola (SIGA) <ExternalLink className="size-3" />
                                 </a>
                               </DropdownMenuItem>
+                              {tenant.school_id ? (
+                                <DropdownMenuItem asChild>
+                                  <a href={getSigaPlusUrl(tenant.school_id)} target="_blank" rel="noopener noreferrer">
+                                    Abrir no SIGA Plus <ExternalLink className="size-3" />
+                                  </a>
+                                </DropdownMenuItem>
+                              ) : null}
                               {tenant.status === "cancelled" || tenant.status === "archived" ? null : (
                                 <>
                                   <DropdownMenuSeparator />

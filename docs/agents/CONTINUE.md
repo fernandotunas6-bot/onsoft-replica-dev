@@ -1,3 +1,10 @@
+> **25/12/2026 — a aplicação SIGA Plus passa a gerir-se no ADMIN (no ramo, por publicar):**
+> `claude/siga-plus-no-admin`. Página `/siga-plus` (estado e versão da aplicação, escolas que gravam ou só
+> consultam, limite de alunos), «Abrir no SIGA Plus» nas escolas, e `escola` reservado: nenhuma escola pode ficar
+> com esse endereço. A aplicação vive no repositório `SIGA-Plus`; a outra metade (seguir a suspensão, o trial e os
+> limites) está lá, no PR #33. Sem ele publicado, o cartão diz «Por confirmar» em vez da versão. Sem SQL.
+> Regra dos dois lados: [ARCHITECTURE_HARMONIZATION.md](./ARCHITECTURE_HARMONIZATION.md#1-mapa-das-cinco-aplicações-auditoria).
+
 > **22/12/2026 — análise 23: correcções no ramo, por publicar:** `claude/brave-hamilton-jx5cfg`
 > (com a `main` de 21/12 integrada). Estado por achado, SQL por aplicar e acções do proprietário na
 > secção «Seguimento» da [análise 23](../auditoria/23-analise-critica-sistema-2026-12-21.md).

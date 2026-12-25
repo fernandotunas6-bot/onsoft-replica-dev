@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import {
+  AppWindow,
   LayoutTemplate,
   HelpCircle,
   CreditCard,
@@ -98,6 +99,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             title: t("nav.tenants"),
             url: "/tenants",
             icon: Building2,
+          },
+          {
+            title: t("nav.siga_plus"),
+            url: "/siga-plus",
+            icon: AppWindow,
           },
           {
             title: t("nav.create_school"),

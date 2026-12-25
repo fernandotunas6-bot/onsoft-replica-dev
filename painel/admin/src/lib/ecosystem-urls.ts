@@ -28,6 +28,8 @@ export const ECOSYSTEM_URLS = {
     (isLocal ? "http://localhost:3007" : platformOrigin("payflow")),
   admin: process.env.NEXT_PUBLIC_ADMIN_URL || (isLocal ? "http://localhost:3005" : platformOrigin("admin")),
   docs: process.env.NEXT_PUBLIC_DOCS_URL || (isLocal ? "http://localhost:5173" : platformOrigin("docs")),
+  /** Aplicação SIGA Plus das escolas (repositório SIGA-Plus): um endereço para todas. */
+  plus: process.env.NEXT_PUBLIC_SIGA_PLUS_URL || platformOrigin("escola"),
 } as const;
 
 /**
@@ -73,7 +75,15 @@ export function getSchoolWebsiteUrl(slug?: string): string | null {
   return `${getSigaSchoolUrl(clean)}/`;
 }
 
-/** Portal SIGA Plus da escola (entrada da equipa, alunos e encarregados). */
+/**
+ * Aplicação SIGA Plus, já na escola indicada (`schools.id`, não o slug). Só a abre a quem tem conta
+ * nessa escola: ser administrador da plataforma não chega, e a aplicação di-lo.
+ */
+export function getSigaPlusUrl(schoolId?: string | null): string {
+  return `${ECOSYSTEM_URLS.plus}/app${schoolId ? `?escola=${encodeURIComponent(schoolId)}` : ""}`;
+}
+
+/** Portal da escola no SIGA (entrada da equipa, alunos e encarregados). */
 export function getSchoolPortalUrl(slug?: string): string {
   const clean = validSlug(slug);
   if (!clean) return `${ECOSYSTEM_URLS.siga}/portal`;

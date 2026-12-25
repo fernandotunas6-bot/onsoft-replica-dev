@@ -27,6 +27,22 @@ Todos comunicam. Nenhum substitui o outro. Nenhum precisa do mesmo frontend.
 | **PAYFLOW** | `painel/payflow` | Vinext + React + Cloudflare D1 | `app/page.tsx` | **3007** | Portal do pagador; SSO administrativo por integrar |
 | **DOC** | `painel/docs` | VitePress + Vue 3 | `.vitepress/config.ts` | **5173** | Público |
 
+**Fora deste repositório: a aplicação SIGA Plus** (`escola.portal-siga.com`, repositório `SIGA-Plus`,
+Worker `siga-plus`). Trabalha sobre as mesmas escolas e a mesma base, num só endereço para todas: a pessoa
+entra e escolhe entre as suas. Não é uma escola nem um tenant, por isso não aparece em `/tenants`; o nome
+`escola` está reservado (`RESERVED_SUBDOMAINS`). O ADMIN gere-a em `/siga-plus` e ela segue-o:
+
+| Decide-se no ADMIN | Efeito na aplicação |
+| --- | --- |
+| Suspender, cancelar, atraso, fim do trial (`getTenantAccessBlock`) | Só consulta, com o motivo à vista |
+| Reactivar, prolongar o trial, registar pagamento, isentar | Volta a gravar, sem sair |
+| `max_students` do tenant, ou do plano | Não se registam alunos para lá do limite |
+| `max_storage_gb` | Não se guardam ficheiros para lá do espaço |
+
+A regra está escrita dos dois lados (`tenant-access.ts` aqui, `worker/sga.js` lá): mudar uma obriga a mudar
+a outra. Contrato: `GET /api/saude` (público: versão e se grava) e `/app?escola=<schools.id>` (abre a escola a
+quem lá tem conta).
+
 Dev:
 
 ```sh
@@ -259,7 +275,8 @@ Ligações obrigatórias depois de criar a escola (01/11/2026):
 | WEB `/start` (fim) | Assistente de configuração (1.º), Painel Administrativo (2.º), Portal Escolar; website e portal da escola |
 | SIGA `/configuracoes/inicio` | «A escola na internet»: website, portal SIGA Plus e «Entrar na escola» |
 | SIGA `/configuracoes/assinatura` (área do cliente) | website, portal SIGA Plus e domínios |
-| ADMIN `/tenants` e `/tenants/escola` | «Website da escola» e «Portal SIGA Plus» |
+| ADMIN `/tenants` e `/tenants/escola` | «Website da escola», «Portal da escola (SIGA)» e «Abrir no SIGA Plus» |
+| ADMIN `/siga-plus` | aplicação SIGA Plus, geral ou já em cada escola |
 
 Regra dos endereços: website na raiz do subdomínio (ou domínio próprio verificado),
 portal em `/portal?escola=<slug>`. No SIGA, `schoolSiteLinks`; no ADMIN,
