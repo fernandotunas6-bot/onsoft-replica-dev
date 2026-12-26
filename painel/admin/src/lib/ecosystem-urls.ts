@@ -75,12 +75,16 @@ export function getSchoolWebsiteUrl(slug?: string): string | null {
   return `${getSigaSchoolUrl(clean)}/`;
 }
 
+/** Contas sem entrada na aplicação SIGA Plus: `/e/<slug>` responde que a escola não existe. */
+export const SIGA_PLUS_CLOSED = ["provisioning", "provisioning_failed", "cancelled", "archived"];
+
 /**
- * Aplicação SIGA Plus, já na escola indicada (`schools.id`, não o slug). Só a abre a quem tem conta
- * nessa escola: ser administrador da plataforma não chega, e a aplicação di-lo.
+ * Aplicação SIGA Plus, na entrada da escola indicada (`/e/<slug>`; quem já entrou segue para o painel).
+ * Só a abre a quem tem conta nessa escola: ser administrador da plataforma não chega.
  */
-export function getSigaPlusUrl(schoolId?: string | null): string {
-  return `${ECOSYSTEM_URLS.plus}/app${schoolId ? `?escola=${encodeURIComponent(schoolId)}` : ""}`;
+export function getSigaPlusUrl(slug?: string): string {
+  const clean = validSlug(slug);
+  return `${ECOSYSTEM_URLS.plus}${clean ? `/e/${clean}` : "/app"}`;
 }
 
 /** Portal da escola no SIGA (entrada da equipa, alunos e encarregados). */

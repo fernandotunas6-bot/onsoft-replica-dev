@@ -189,22 +189,22 @@ export async function fetchAllTenants(): Promise<Tenant[]> {
   const { data, error } = await db
     .from("tenants")
     .select(
-      "*, plans(*), tenant_usage(active_students_count, active_staff_count, storage_bytes_used, last_calculated_at), schools!schools_tenant_id_fkey(id, status)",
+      "*, plans(*), tenant_usage(active_students_count, active_staff_count, storage_bytes_used, last_calculated_at), schools!schools_tenant_id_fkey(status)",
     )
     .order("created_at", { ascending: false });
   if (error) throw publicDatabaseError(error, "Não foi possível carregar as escolas.");
-  type SchoolRef = { id: string; status: string | null };
+  type SchoolRef = { status: string | null };
   type TenantWithSchool = Tenant & { schools?: SchoolRef[] | SchoolRef | null };
   return ((data as unknown as TenantWithSchool[]) ?? []).map(({ schools, ...tenant }) => {
     const usage = tenant.tenant_usage;
     const usageRow = Array.isArray(usage) ? usage[0] : usage;
-    // A aplicação SIGA Plus só abre escolas em preparação ou activas.
-    const school = [schools ?? []]
-      .flat()
-      .find((row) => row.status === "active" || row.status === "setup");
+    // Como a aplicação SIGA Plus decide que escolas têm entrada (`/api/endereco` e a lista da pessoa).
+    const opens =
+      !["provisioning", "provisioning_failed", "cancelled", "archived"].includes(tenant.status) &&
+      [schools ?? []].flat().some((row) => row.status === "active" || row.status === "setup");
     return {
       ...tenant,
-      school_id: school?.id ?? null,
+      in_siga_plus: opens,
       access_block: getTenantAccessBlock(tenant).reason ?? null,
       active_students_count: usageFromTenantRow(
         usage as { active_students_count?: number | null }[] | undefined,

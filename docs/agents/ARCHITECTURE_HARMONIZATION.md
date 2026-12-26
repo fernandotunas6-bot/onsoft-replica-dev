@@ -39,9 +39,12 @@ entra e escolhe entre as suas. Não é uma escola nem um tenant, por isso não a
 | `max_students` do tenant, ou do plano | Não se registam alunos para lá do limite |
 | `max_storage_gb` | Não se guardam ficheiros para lá do espaço |
 
-A regra está escrita dos dois lados (`tenant-access.ts` aqui, `worker/sga.js` lá): mudar uma obriga a mudar
-a outra. Contrato: `GET /api/saude` (público: versão e se grava) e `/app?escola=<schools.id>` (abre a escola a
-quem lá tem conta).
+A regra está escrita dos dois lados (`tenant-access.ts` aqui, `comum/assinatura.js` lá): mudar uma obriga a
+mudar a outra. Contrato: `GET /api/saude` (público: versão e se grava) e `/e/<slug>` (a entrada da escola).
+
+A aplicação também tem uma gestão para a equipa da plataforma, em `escola.portal-siga.com/plataforma` (planos,
+comprovativos, escolas novas). Usa as mesmas tabelas e os mesmos registos (`saas_audit_logs`), por isso o que se
+faz num lado vê-se no outro.
 
 Dev:
 

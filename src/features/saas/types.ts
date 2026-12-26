@@ -79,8 +79,8 @@ export interface Tenant {
   /** Derivado de `tenant_usage` para listagens ADMIN. */
   active_students_count?: number;
   usage_last_calculated_at?: string;
-  /** Escola do tenant, para a abrir na aplicação SIGA Plus; `null` sem escola ou arquivada. */
-  school_id?: string | null;
+  /** A escola tem entrada na aplicação SIGA Plus? Não, sem escola activa ou com a conta fechada. */
+  in_siga_plus?: boolean;
   /** Porque é que a escola só consulta (`getTenantAccessBlock`), ou `null` se grava. */
   access_block?: "suspended" | "past_due" | "trial_expired" | "cancelled" | null;
 }

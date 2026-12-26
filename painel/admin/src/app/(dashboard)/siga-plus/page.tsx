@@ -186,10 +186,10 @@ function SchoolRow({ school }: { school: SigaPlusSchool }) {
         <Button variant="outline" size="sm" asChild>
           <Link href={manage}>Gerir</Link>
         </Button>
-        {school.school_id ? (
+        {school.in_siga_plus ? (
           <Button variant="ghost" size="sm" asChild>
             <a
-              href={getSigaPlusUrl(school.school_id)}
+              href={getSigaPlusUrl(school.slug)}
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`Abrir ${school.name} na aplicação`}

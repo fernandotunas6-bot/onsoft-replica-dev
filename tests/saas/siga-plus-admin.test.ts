@@ -22,12 +22,11 @@ vi.mock("@/integrations/supabase/sga-admin", () => ({
   }),
 }));
 
-const SCHOOL = "33333333-3333-4333-8333-333333333333";
 const school = (patch: Partial<SigaPlusSchool> = {}): SigaPlusSchool => ({
   id: "t1",
   name: "Colégio",
   slug: "colegio",
-  school_id: SCHOOL,
+  in_siga_plus: true,
   access_block: null,
   active_students_count: 10,
   max_students: 500,
@@ -41,10 +40,10 @@ describe("lista de escolas do ADMIN", () => {
     return fetchAllTenants();
   };
 
-  it("diz que escola abrir na aplicação e porque é que ela só consulta", async () => {
-    const [active, suspended, expired] = await list(
-      { id: "t1", status: "active", schools: { id: SCHOOL, status: "active" } },
-      { id: "t2", status: "suspended", schools: [{ id: "s2", status: "setup" }] },
+  it("diz se a escola tem entrada na aplicação e porque é que ela só consulta", async () => {
+    const [active, suspended, expired, cancelled] = await list(
+      { id: "t1", status: "active", schools: { status: "active" } },
+      { id: "t2", status: "suspended", schools: [{ status: "setup" }] },
       {
         id: "t3",
         status: "active",
@@ -52,22 +51,19 @@ describe("lista de escolas do ADMIN", () => {
         trial_ends_at: "2026-11-04T10:10:18Z",
         schools: null,
       },
+      { id: "t4", status: "cancelled", schools: { status: "active" } },
     );
-    expect(active).toMatchObject({ school_id: SCHOOL, access_block: null });
-    expect(suspended).toMatchObject({ school_id: "s2", access_block: "suspended" });
-    expect(expired).toMatchObject({ school_id: null, access_block: "trial_expired" });
-    // A escola vai só pelo identificador: a linha não leva o resto.
+    expect(active).toMatchObject({ in_siga_plus: true, access_block: null });
+    expect(suspended).toMatchObject({ in_siga_plus: true, access_block: "suspended" });
+    expect(expired).toMatchObject({ in_siga_plus: false, access_block: "trial_expired" });
+    expect(cancelled).toMatchObject({ in_siga_plus: false, access_block: "cancelled" });
     expect(active).not.toHaveProperty("schools");
-    expect(sga.select).toContain("schools!schools_tenant_id_fkey(id, status)");
+    expect(sga.select).toContain("schools!schools_tenant_id_fkey(status)");
   });
 
   it("uma escola arquivada não se abre", async () => {
-    const [row] = await list({
-      id: "t1",
-      status: "active",
-      schools: { id: SCHOOL, status: "archived" },
-    });
-    expect(row.school_id).toBeNull();
+    const [row] = await list({ id: "t1", status: "active", schools: { status: "archived" } });
+    expect(row.in_siga_plus).toBe(false);
   });
 });
 
@@ -81,7 +77,10 @@ describe("página Aplicação SIGA Plus", () => {
     });
     // Um motivo novo do servidor nunca passa por «Grava».
     expect(accessOf(school({ access_block: "novo" })).tone).toBe("warning");
-    expect(accessOf(school({ school_id: null })).tone).toBe("off");
+    expect(accessOf(school({ in_siga_plus: false })).tone).toBe("off");
+    expect(accessOf(school({ in_siga_plus: false, access_block: "cancelled" })).reason).toBe(
+      "Assinatura cancelada",
+    );
   });
 
   it("o limite da escola vale antes do limite do plano, e zero é sem limite", () => {
@@ -97,7 +96,7 @@ describe("página Aplicação SIGA Plus", () => {
       school({ id: "a", name: "Zaire" }),
       school({ id: "b", name: "Bié", active_students_count: 500 }),
       school({ id: "c", name: "Uíge", access_block: "suspended" }),
-      school({ id: "d", name: "Ambriz", school_id: null }),
+      school({ id: "d", name: "Ambriz", in_siga_plus: false }),
     ];
     expect(sortSchools(rows).map((s) => s.id)).toEqual(["c", "b", "d", "a"]);
     expect(summarize(rows)).toEqual({ total: 4, writing: 2, readOnly: 1, full: 1 });
@@ -114,11 +113,11 @@ describe("endereço e estado da aplicação", () => {
     vi.unstubAllGlobals();
   });
 
-  it("abre a escola pelo identificador, no domínio da plataforma", async () => {
+  it("abre a entrada da escola, no domínio da plataforma", async () => {
     vi.stubEnv("NEXT_PUBLIC_PLATFORM_DOMAIN", "");
     const { getSigaPlusUrl } = await import("../../painel/admin/src/lib/ecosystem-urls");
     expect(getSigaPlusUrl()).toBe("https://escola.portal-siga.com/app");
-    expect(getSigaPlusUrl(SCHOOL)).toBe(`https://escola.portal-siga.com/app?escola=${SCHOOL}`);
+    expect(getSigaPlusUrl("colegio-lar")).toBe("https://escola.portal-siga.com/e/colegio-lar");
   });
 
   const health = async (answer: (init?: RequestInit) => Promise<Response>) => {

@@ -53,7 +53,7 @@ interface TenantRow {
   /** Cobranças pausadas ou escola pública isenta (mantido pelo servidor). */
   billing_exempt?: boolean | null
   billing_exempt_reason?: string | null
-  school_id?: string | null
+  in_siga_plus?: boolean
 }
 
 interface Stats {
@@ -464,9 +464,9 @@ export default function TenantsPage() {
                                   Portal da escola (SIGA) <ExternalLink className="size-3" />
                                 </a>
                               </DropdownMenuItem>
-                              {tenant.school_id ? (
+                              {tenant.in_siga_plus ? (
                                 <DropdownMenuItem asChild>
-                                  <a href={getSigaPlusUrl(tenant.school_id)} target="_blank" rel="noopener noreferrer">
+                                  <a href={getSigaPlusUrl(tenant.slug)} target="_blank" rel="noopener noreferrer">
                                     Abrir no SIGA Plus <ExternalLink className="size-3" />
                                   </a>
                                 </DropdownMenuItem>

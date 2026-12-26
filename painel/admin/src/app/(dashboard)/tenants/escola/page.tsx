@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { getSchoolPortalUrl, getSchoolWebsiteUrl, getSigaPlusUrl } from "@/lib/ecosystem-urls"
+import { getSchoolPortalUrl, getSchoolWebsiteUrl, getSigaPlusUrl, SIGA_PLUS_CLOSED } from "@/lib/ecosystem-urls"
 import { setTenantStatus } from "@/lib/saas-api"
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client"
 import {
@@ -192,9 +192,9 @@ export default function TenantDetailPage() {
               </a>
             </Button>
           ) : null}
-          {overview?.school && ["setup", "active"].includes(overview.school.status ?? "") ? (
+          {t && ["setup", "active"].includes(overview?.school?.status ?? "") && !SIGA_PLUS_CLOSED.includes(t.status) ? (
             <Button variant="outline" size="sm" asChild>
-              <a href={getSigaPlusUrl(overview.school.id)} target="_blank" rel="noopener noreferrer">
+              <a href={getSigaPlusUrl(t.slug)} target="_blank" rel="noopener noreferrer">
                 Abrir no SIGA Plus <ExternalLink className="size-4" />
               </a>
             </Button>

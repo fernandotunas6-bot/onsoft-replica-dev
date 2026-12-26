@@ -6,8 +6,7 @@ export interface SigaPlusSchool {
   id: string
   name: string
   slug: string
-  /** Escola que se abre na aplicação; `null` sem escola associada ou arquivada. */
-  school_id?: string | null
+  in_siga_plus?: boolean
   access_block?: string | null
   trial_ends_at?: string | null
   active_students_count?: number
@@ -25,10 +24,9 @@ const REASON: Record<string, string> = {
 export type SchoolAccess = { tone: "ok" | "warning" | "off"; label: string; reason: string | null }
 
 export function accessOf(school: SigaPlusSchool): SchoolAccess {
-  if (!school.school_id) return { tone: "off", label: "Não abre", reason: "Sem escola activa associada" }
-  if (school.access_block) {
-    return { tone: "warning", label: "Só consulta", reason: REASON[school.access_block] ?? "Bloqueada" }
-  }
+  const reason = school.access_block ? (REASON[school.access_block] ?? "Bloqueada") : null
+  if (!school.in_siga_plus) return { tone: "off", label: "Não abre", reason: reason ?? "Sem escola activa associada" }
+  if (reason) return { tone: "warning", label: "Só consulta", reason }
   return { tone: "ok", label: "Grava", reason: null }
 }
 
