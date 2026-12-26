@@ -51,12 +51,14 @@ PLATFORM_API_URL=
 | `portal-siga.com` | `fernandotunas6-bot-onsoft-replica-dev` (SIGA) |
 | `minha-escola.portal-siga.com` | SIGA (demo) |
 | `payflow.portal-siga.com` | `siga-plus-payflow` |
+| `escola.portal-siga.com` | `siga-plus` (aplicação SIGA Plus, publicada do repositório `SIGA-Plus`) |
 
 ### Workers Routes (ordem importa)
 
 | Pattern | Script |
 |---|---|
 | `payflow.portal-siga.com/*` | `siga-plus-payflow` (específico — **obrigatório**) |
+| `escola.portal-siga.com/*` | `siga-plus` (específico, pela mesma razão) |
 | `*.portal-siga.com/*` | SIGA (wildcard escolas) |
 
 Sem a rota específica, o wildcard manda `payflow.*` para o SIGA.
@@ -103,6 +105,7 @@ Este é o destino dos CNAMEs dos domínios personalizados das escolas.
 |---|---|---|
 | SIGA | `portal-siga.com` + `app.portal-siga.com` + `*.portal-siga.com` | Worker SIGA |
 | PAYFLOW | `payflow.portal-siga.com` | Worker `siga-plus-payflow` |
+| Aplicação SIGA Plus | `escola.portal-siga.com` | Worker `siga-plus` (repositório `SIGA-Plus`) |
 | WEB | `www.portal-siga.com` | Pages `siga-web` |
 | ADMIN | `admin.portal-siga.com` | Pages `siga-admin` |
 | DOC | `docs.portal-siga.com` | Pages `siga-docs` |
