@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { getAdminAccessToken } from "@/lib/admin-session"
 import { ECOSYSTEM_URLS, getSaasApiUrl, getSigaPlusUrl } from "@/lib/ecosystem-urls"
 import { fetchSigaPlusHealth, type SigaPlusHealth } from "./health"
+import { ModulesPanel } from "./modules-panel"
 import { accessOf, isFull, sortSchools, studentLimit, summarize, type SigaPlusSchool } from "./model"
 
 const HOST = new URL(ECOSYSTEM_URLS.plus).host
@@ -99,6 +100,8 @@ export default function SigaPlusPage() {
           {error}
         </p>
       ) : null}
+
+      <ModulesPanel />
 
       <Card>
         <CardHeader>

@@ -15,6 +15,7 @@ import {
   type SubscriptionAction,
 } from "../components/tenant-subscription-dialog"
 import { TenantAdminAccessPanel } from "../components/tenant-admin-access-dialog"
+import { ModulesPanel } from "../../siga-plus/modules-panel"
 import { BillingTab } from "./billing-tab"
 import { PublicTab } from "./public-tab"
 import { dateLabel, fetchTenantOverview, kz, type TenantOverview } from "./types"
@@ -41,7 +42,7 @@ const SUBSCRIPTION_STATUS: Record<string, string> = {
 /** Periodicidade do perfil de cobrança → meses sugeridos em «Pagamento recebido». */
 const PERIOD_MONTHS = { monthly: 1, quarterly: 3, semiannual: 6, yearly: 12 } as const
 
-const TABS = ["geral", "plano", "cobranca", "publica", "acesso", "registo"] as const
+const TABS = ["geral", "plano", "modulos", "cobranca", "publica", "acesso", "registo"] as const
 type TabId = (typeof TABS)[number]
 
 function formatBytes(bytes: number) {
@@ -213,6 +214,7 @@ export default function TenantDetailPage() {
           <TabsList className="w-full justify-start overflow-x-auto sm:w-fit">
             <TabsTrigger className="flex-none" value="geral">Visão geral</TabsTrigger>
             <TabsTrigger className="flex-none" value="plano">Plano e assinatura</TabsTrigger>
+            <TabsTrigger className="flex-none" value="modulos">Módulos</TabsTrigger>
             <TabsTrigger className="flex-none" value="cobranca">Cobrança</TabsTrigger>
             <TabsTrigger className="flex-none" value="publica">Escola pública</TabsTrigger>
             <TabsTrigger className="flex-none" value="acesso">Acesso</TabsTrigger>
@@ -337,6 +339,10 @@ export default function TenantDetailPage() {
                 ) : null}
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="modulos" className="mt-4">
+            <ModulesPanel conta={tenantId ?? undefined} />
           </TabsContent>
 
           <TabsContent value="cobranca" className="mt-4">

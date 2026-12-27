@@ -14,7 +14,7 @@
 -- As 8 linhas de `school_modules` que existiam usavam os códigos antigos e eram
 -- ignoradas pela aplicação — códigos desconhecidos caem na omissão do produto.
 -- Apagá-las **não muda nada** do que alguma escola vê hoje, e deixa a tabela a
--- dizer a verdade: sem linha, vale a omissão.
+-- dizer a verdade: sem linha, vale a omissão. Idempotente: pode correr duas vezes.
 --
 -- Para ligar um módulo adormecido numa escola (o caso que motivou isto, um
 -- piloto de RH numa escola sem o mostrar às outras):
@@ -26,9 +26,15 @@
 
 begin;
 
--- Primeiro as linhas por escola, que referenciam o catálogo pela chave estrangeira.
-delete from public.school_modules;
-delete from public.module_catalog;
+-- Só os oito códigos antigos, primeiro as linhas por escola, que referenciam o catálogo pela
+-- chave estrangeira. As versões anteriores deste ficheiro apagavam as duas tabelas inteiras: a
+-- 27/12/2026 ainda não tinha corrido em produção, e entretanto a aplicação SIGA Plus passou a
+-- guardar nelas o que cada escola liga e a regra que a plataforma lhe põe
+-- (`school_modules.settings` e `module_catalog.manifest`, chave `plataforma`).
+delete from public.school_modules
+  where module_code in ('academic', 'assessment', 'attendance', 'communication', 'documents', 'finance', 'identity', 'reports');
+delete from public.module_catalog
+  where code in ('academic', 'assessment', 'attendance', 'communication', 'documents', 'finance', 'identity', 'reports');
 
 insert into public.module_catalog (code, name, version, is_essential, manifest) values
   ('dashboard', 'Dashboard', '1.0.0', false, '{"navPath": "/portal", "secondaryNavPaths": [], "skill": "siga-dashboard", "defaultEnabled": true}'::jsonb),
@@ -48,6 +54,12 @@ insert into public.module_catalog (code, name, version, is_essential, manifest) 
   ('lesson-plans', 'Planos de Aula', '1.0.0', false, '{"navPath": "/planos-aula", "secondaryNavPaths": [], "skill": "siga-lesson-plans", "defaultEnabled": true}'::jsonb),
   ('importar', 'Motor Central de Importação', '1.0.0', false, '{"navPath": "/importar", "secondaryNavPaths": [], "skill": "siga-importar", "defaultEnabled": true}'::jsonb),
   ('catracas', 'Catracas e Cartão Virtual', '1.0.0', false, '{"navPath": "/catracas", "secondaryNavPaths": [], "skill": "siga-catracas", "defaultEnabled": false, "dormantReason": "Zero registos em produção a 25/10/2026. Desligado por omissão em todas as escolas; uma escola pode ligá-lo com uma linha em school_modules (status active)."}'::jsonb),
-  ('saas', 'SaaS Control Center (plataforma)', '1.0.0', false, '{"navPath": null, "secondaryNavPaths": [], "skill": "siga-saas", "defaultEnabled": true}'::jsonb);
+  ('saas', 'SaaS Control Center (plataforma)', '1.0.0', false, '{"navPath": null, "secondaryNavPaths": [], "skill": "siga-saas", "defaultEnabled": true}'::jsonb)
+on conflict (code) do update
+  set name = excluded.name,
+      version = excluded.version,
+      is_essential = excluded.is_essential,
+      manifest = excluded.manifest || jsonb_strip_nulls(jsonb_build_object('plataforma', module_catalog.manifest -> 'plataforma')),
+      updated_at = now();
 
 commit;
