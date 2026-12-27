@@ -16,6 +16,10 @@ name: Estudo — YFT (APK Android)
 # Segredos (para publicar; sem eles o APK sai assinado com a chave de depuração):
 #   ANDROID_KEYSTORE_BASE64    o .jks da chave de upload, em base64
 #   ANDROID_KEYSTORE_PASSWORD  a palavra-passe da chave (PKCS12: a mesma no ficheiro e na chave)
+#
+# Com «assinar» não constrói nada: assina a app do repositório SIGA-Plus, que é privado e ainda não tem a
+# chave. Os dois APK esperam numa release em rascunho («android-por-assinar»); as somas SHA-256 dizem que
+# são mesmo os que lá se construíram. O passo a passo está em app/mobile/docs/PUBLICAR_ANDROID.md do SIGA-Plus.
 on:
   # Nos PRs que mexem na app Android: só constrói (versão 0.0.0), nunca publica.
   pull_request:
@@ -33,6 +37,16 @@ on:
         description: "Publicar na release «android» (o site passa a oferecê-la)"
         type: boolean
         default: false
+      assinar:
+        description: "Só assinar a app do SIGA-Plus que está no rascunho «android-por-assinar»"
+        type: boolean
+        default: false
+      soma_arm64:
+        description: "Com «assinar»: SHA-256 do APK de 64 bits por assinar"
+        default: ""
+      soma_armv7:
+        description: "Com «assinar»: SHA-256 do APK de 32 bits por assinar"
+        default: ""
 permissions:
   contents: write
 concurrency:
@@ -40,6 +54,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   apk:
+    if: ${{ !inputs.assinar }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -197,4 +212,91 @@ jobs:
           gh release upload android --repo "$REPO" --clobber \
             dist/SIGA-Plus-Android-arm64.apk dist/SIGA-Plus-Android-armv7.apk dist/SHA256SUMS-android.txt
           gh release edit android --repo "$REPO" --title "SIGA Plus Android $VERSAO" --notes "$notes" --latest=false
+          echo "Publicada: https://github.com/$REPO/releases/tag/android"
+
+  assinar:
+    name: Assinar a app do SIGA-Plus
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.assinar }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ANDROID_SIGNING_SHA256: B3:40:33:FF:64:86:DC:0C:A0:44:9E:8D:15:CE:71:1F:08:A0:0E:34:D8:50:8C:0C:8E:54:D9:96:30:02:EF:57
+      PACOTE: ao.onsoft.sigaplus
+      VERSAO: ${{ inputs.versao }}
+      SOMA_ARM64: ${{ inputs.soma_arm64 }}
+      SOMA_ARMV7: ${{ inputs.soma_armv7 }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Buscar os APK por assinar
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [[ "$VERSAO" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Versão inválida (use X.Y.Z)"; exit 1; }
+          mkdir -p entrada publicada dist
+          gh api "repos/$REPO/releases?per_page=100" --jq '.[] | select(.draft and .tag_name == "android-por-assinar") | .assets[] | [.id, .name] | @tsv' > lista.tsv
+          for abi in arm64 armv7; do
+            nome="SIGA-Plus-Android-$abi.apk"
+            id=$(awk -F'\t' -v n="$nome" '$2 == n { print $1 }' lista.tsv)
+            [[ "$id" =~ ^[0-9]+$ ]] || { echo "::error::Falta $nome no rascunho «android-por-assinar»."; exit 1; }
+            gh api "repos/$REPO/releases/assets/$id" -H 'Accept: application/octet-stream' > "entrada/$nome"
+          done
+          printf '%s  %s\n' "$SOMA_ARM64" SIGA-Plus-Android-arm64.apk "$SOMA_ARMV7" SIGA-Plus-Android-armv7.apk > entrada/somas.txt
+          (cd entrada && sha256sum --check --strict somas.txt)
+          gh release download android --repo "$REPO" --dir publicada --pattern 'SIGA-Plus-Android-*.apk'
+
+      # O mesmo pacote e um número maior: de outra maneira, o telemóvel não actualizava a app que as pessoas têm.
+      - name: Confirmar o pacote e a versão
+        run: |
+          ferramentas=$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)")
+          echo "$ferramentas" >> "$GITHUB_PATH"
+          ler() { "$ferramentas/aapt2" dump badging "$1" | sed -nE "s/^package: name='([^']+)' versionCode='([0-9]+)' versionName='([^']+)'.*/\1 \2 \3/p"; }
+          for abi in arm64 armv7; do
+            read -r pacote codigo versao <<< "$(ler "entrada/SIGA-Plus-Android-$abi.apk")"
+            read -r _ antes nome <<< "$(ler "publicada/SIGA-Plus-Android-$abi.apk")"
+            echo "$abi: $pacote $versao ($codigo); publicada: $nome ($antes)"
+            [ "$pacote" = "$PACOTE" ] || { echo "::error::$abi saiu como $pacote, e devia ser $PACOTE."; exit 1; }
+            [ "$versao" = "$VERSAO" ] || { echo "::error::$abi é a versão $versao, e pediu-se a $VERSAO."; exit 1; }
+            [ "$codigo" -gt "$antes" ] || { echo "::error::$abi tem o número $codigo, que não passa do publicado ($antes)."; exit 1; }
+            if "$ferramentas/aapt2" dump badging "entrada/SIGA-Plus-Android-$abi.apk" | grep -q application-debuggable; then echo "::error::$abi saiu em modo de depuração."; exit 1; fi
+          done
+
+      - name: Assinar
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] || { echo "::error::Faltam os segredos da chave."; exit 1; }
+          chave="$RUNNER_TEMP/upload.jks"
+          trap 'rm -f "$chave"' EXIT
+          (umask 077 && printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$chave")
+          for abi in arm64 armv7; do
+            zipalign -c -p 4 "entrada/SIGA-Plus-Android-$abi.apk"
+            apksigner sign --ks "$chave" --ks-type PKCS12 --ks-key-alias siga-plus --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEYSTORE_PASSWORD \
+              --out "dist/SIGA-Plus-Android-$abi.apk" "entrada/SIGA-Plus-Android-$abi.apk"
+          done
+
+      - name: Confirmar a assinatura
+        run: |
+          python3 estudo/yft-school-system/scripts/apk-certificado.py --esperado "$ANDROID_SIGNING_SHA256" dist/SIGA-Plus-Android-*.apk
+          for apk in dist/SIGA-Plus-Android-*.apk; do apksigner verify "$apk"; zipalign -c -p 4 "$apk"; done
+          rm -f dist/*.idsig
+          (cd dist && sha256sum SIGA-Plus-Android-*.apk | tee SHA256SUMS-android.txt)
+          ls -l dist
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: siga-plus-android-${{ inputs.versao }}
+          path: dist/
+          retention-days: 14
+
+      - name: Publicar na release «android»
+        if: ${{ inputs.publicar }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view android --repo "$REPO" --json body --jq .body | sed -E "1s/versão [0-9]+\.[0-9]+\.[0-9]+/versão $VERSAO/" > notas.md
+          gh release upload android --repo "$REPO" --clobber dist/SIGA-Plus-Android-arm64.apk dist/SIGA-Plus-Android-armv7.apk dist/SHA256SUMS-android.txt
+          gh release edit android --repo "$REPO" --title "SIGA Plus Android $VERSAO" --notes-file notas.md --latest=false
           echo "Publicada: https://github.com/$REPO/releases/tag/android"
