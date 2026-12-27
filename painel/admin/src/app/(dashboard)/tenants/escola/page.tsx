@@ -15,6 +15,7 @@ import {
   type SubscriptionAction,
 } from "../components/tenant-subscription-dialog"
 import { TenantAdminAccessPanel } from "../components/tenant-admin-access-dialog"
+import { InvoicesPanel } from "../../siga-plus/faturas/invoices-panel"
 import { ModulesPanel } from "../../siga-plus/modules-panel"
 import { BillingTab } from "./billing-tab"
 import { PublicTab } from "./public-tab"
@@ -345,7 +346,8 @@ export default function TenantDetailPage() {
             <ModulesPanel conta={tenantId ?? undefined} />
           </TabsContent>
 
-          <TabsContent value="cobranca" className="mt-4">
+          <TabsContent value="cobranca" className="mt-4 grid gap-4">
+            <InvoicesPanel conta={tenantId ?? undefined} />
             <BillingTab overview={overview} onSaved={load} />
           </TabsContent>
 

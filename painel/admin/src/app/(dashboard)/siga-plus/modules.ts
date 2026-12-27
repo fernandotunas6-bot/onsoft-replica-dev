@@ -6,6 +6,10 @@
  * Sem imports com alias: os testes da raiz importam este ficheiro directamente.
  */
 
+import { PlatformError, callPlatform } from "./platform"
+
+export { PlatformError as ModulesError, needsCode } from "./platform"
+
 export type RuleId = "livre" | "obrigatorio" | "consulta" | "fechado"
 
 export interface ModuleRule {
@@ -60,51 +64,17 @@ export type RuleBody =
   | { regra: null }
   | { regra: RuleId; ate?: string; nota?: string; ajustes?: Record<string, number> }
 
-/** `code` diz o que fazer: `dependentes` pede para confirmar, `exige_*` pede o código da verificação. */
-export class ModulesError extends Error {
-  constructor(
-    message: string,
-    readonly code: string,
-  ) {
-    super(message)
-  }
-}
-export const needsConfirmation = (error: unknown) => error instanceof ModulesError && error.code === "dependentes"
-export const needsCode = (error: unknown) => error instanceof ModulesError && error.code.startsWith("exige_")
+/** `dependentes` pede para confirmar os módulos que vão atrás. */
+export const needsConfirmation = (error: unknown) => error instanceof PlatformError && error.code === "dependentes"
 
-async function call<T>(origin: string, token: string | undefined, body?: unknown): Promise<T> {
-  let res: Response
-  try {
-    res = await fetch(`${origin}/api/plataforma/modulos`, {
-      method: body ? "POST" : "GET",
-      cache: "no-store",
-      credentials: "omit",
-      headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(body ? { "Content-Type": "application/json" } : {}),
-      },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-      signal: AbortSignal.timeout(20_000),
-    })
-  } catch {
-    // Uma versão da aplicação anterior a esta rota também cai aqui: não deixa o ADMIN ler a resposta.
-    throw new ModulesError("A aplicação SIGA Plus não respondeu. Confirme a ligação e tente outra vez.", "sem_resposta")
-  }
-  const answer = (await res.json().catch(() => null)) as (T & { error?: string; mensagem?: string }) | null
-  if (!res.ok || !answer) {
-    throw new ModulesError(answer?.mensagem || "Não foi possível concluir. Tente outra vez.", answer?.error || `http_${res.status}`)
-  }
-  return answer
-}
-
-export const fetchModules = (origin: string, token?: string) => call<ModulesOverview>(origin, token)
+export const fetchModules = (origin: string, token?: string) => callPlatform<ModulesOverview>(origin, "modulos", token)
 
 /** `conta` a `null` muda a regra de todas as escolas; `com` confirma os módulos que vão atrás. */
 export const saveRule = (
   origin: string,
   token: string | undefined,
   rule: RuleBody & { modulo: string; conta: string | null; com?: true },
-) => call<{ ok: true; tambem: string[] }>(origin, token, rule)
+) => callPlatform<{ ok: true; tambem: string[] }>(origin, "modulos", token, rule)
 
 export function formOf(module: PlatformModule, now: ModuleRule, proposed?: RuleId): RuleForm {
   return {

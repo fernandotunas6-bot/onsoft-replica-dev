@@ -18,6 +18,7 @@ Login: [Control Center SaaS](https://admin.portal-siga.com/sign-in) → redirecc
 | --- | --- |
 | `/tenants` | Escolas clientes, estado, métricas, sync utilização, «Gerir» plano/trial |
 | `/siga-plus` | Aplicação SIGA Plus: se está no ar e em que versão, que escolas gravam nela, limite de alunos, e que módulos cada uma pode ter |
+| `/siga-plus/faturas` | Faturas dos contratos das escolas: emitir, imprimir em A4 ou em rolo, dar por pagas e anular |
 | `/subscriptions` | Histórico `subscriptions` (plano, período, MRR) |
 | `/domains` | Subdomínios `*.portal-siga.com` + domínios custom |
 | `/platform-admins` | Conceder/revogar operadores da plataforma |
@@ -41,6 +42,22 @@ aparece na lista de escolas: gere-se em `/siga-plus`. O que se decide sobre uma 
   nota que a escola lê. Aparecem aqui os módulos que as escolas pedem. A regra está no servidor da aplicação
   (`/api/plataforma/modulos`), que o ADMIN chama com a sessão da pessoa; mudar pede o código se a última confirmação já
   tiver uns minutos.
+
+### Faturas das escolas
+
+Em `/siga-plus/faturas`, e no separador «Cobrança» de cada escola, passa-se a fatura do contrato: do plano (o preço e o
+período preenchem-se sozinhos) ou de outro serviço, com várias linhas, desconto e IVA. A escola recebe um aviso e vê-a na
+Assinatura dela.
+
+- **Antes da primeira:** «Quem emite», com a empresa, o NIF e a conta. Vale para as próximas; as que já saíram ficam como estão.
+- **Imprimir:** A4 e rolos de 88, 80, 58 e 50 mm, ou guardar em PDF. O papel escolhido lembra-se em cada aparelho.
+- **Dar por paga:** só depois de o dinheiro ter chegado. Se for do plano, a escola fica logo activa pelo tempo facturado.
+- **Anular:** com um motivo que a escola lê. O número não volta a servir; uma fatura emitida não se altera nem se apaga.
+- **Não é um documento fiscal.** É uma nota de cobrança, e o papel di-lo: o SIGA não é software certificado pela AGT. O número
+  do documento emitido no software certificado guarda-se em «Número fiscal».
+
+As faturas são registos de `saas_audit_logs` e quem as grava é o servidor da aplicação (`/api/plataforma/faturas`), que o ADMIN
+chama com a sessão da pessoa. Emitir, dar por paga e anular pedem o código se a última confirmação já tiver uns minutos.
 
 «Abrir» leva à aplicação já nessa escola, mas só entra quem lá tem conta: ser administrador da plataforma não
 dá acesso aos dados das escolas.
