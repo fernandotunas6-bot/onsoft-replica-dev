@@ -1,0 +1,2 @@
+6cf98ea595a2f59604ecc08b0dced53e905077cd889df84d02a1c5026ba0cc55  SIGA-Plus-Android-arm64.apk
+ae8e5c2127bcb3681c6449de2bc9193eafbe2d84b2ff9755a10ae2f129523d4e  SIGA-Plus-Android-armv7.apk
