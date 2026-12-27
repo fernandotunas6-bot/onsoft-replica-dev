@@ -3,6 +3,7 @@
 import * as React from "react"
 import {
   AppWindow,
+  FileText,
   LayoutTemplate,
   HelpCircle,
   CreditCard,
@@ -104,6 +105,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             title: t("nav.siga_plus"),
             url: "/siga-plus",
             icon: AppWindow,
+          },
+          {
+            title: t("nav.school_invoices"),
+            url: "/siga-plus/faturas",
+            icon: FileText,
           },
           {
             title: t("nav.create_school"),

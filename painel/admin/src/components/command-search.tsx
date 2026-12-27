@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { Command as CommandPrimitive } from "cmdk"
 import {
   AppWindow,
+  FileText,
   Search,
   Building2,
   CreditCard,
@@ -141,6 +142,7 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
     { title: "Suporte operador", url: "/chat", group: t("nav.dashboards"), icon: MessageCircle },
     { title: t("nav.tenants"), url: "/tenants", group: t("nav.saas"), icon: Building2 },
     { title: t("nav.siga_plus"), url: "/siga-plus", group: t("nav.saas"), icon: AppWindow },
+    { title: t("nav.school_invoices"), url: "/siga-plus/faturas", group: t("nav.saas"), icon: FileText },
     { title: t("nav.saas_catalog"), url: "/pricing", group: t("nav.saas"), icon: CreditCard },
     { title: t("nav.subscriptions"), url: "/subscriptions", group: t("nav.saas"), icon: Receipt },
     { title: t("nav.platform_admins"), url: "/platform-admins", group: t("nav.saas"), icon: Shield },

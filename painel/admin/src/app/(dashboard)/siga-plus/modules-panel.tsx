@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { getAdminAccessToken } from "@/lib/admin-session"
 import { ECOSYSTEM_URLS } from "@/lib/ecosystem-urls"
-import { createClient } from "@/lib/supabase/client"
+import { CodeForm } from "./code-form"
 import {
   describe,
   fetchModules,
@@ -187,7 +187,6 @@ function RuleDialog({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
-  const [code, setCode] = useState("")
   const read = readForm(m, form, today)
   const problem = "error" in read ? read.error : null
 
@@ -218,21 +217,6 @@ function RuleDialog({
     e.preventDefault()
     if ("body" in read) void send(read.body)
   }
-  const verify = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!pending) return
-    setBusy(true)
-    setError(null)
-    const { mfa } = createClient().auth
-    const { data } = await mfa.listFactors()
-    const factor = data?.totp?.find((f) => f.status === "verified")
-    const failed = factor ? (await mfa.challengeAndVerify({ factorId: factor.id, code: code.trim() })).error : new Error("Sem autenticador.")
-    setBusy(false)
-    setCode("")
-    if (failed) setError(factor ? "O código não está certo. Espere pelo seguinte e tente outra vez." : "Esta conta não tem um autenticador confirmado.")
-    else await send(pending.rule, pending.com)
-  }
-
   return (
     <Dialog open onOpenChange={(next) => (next ? null : onClose())}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
@@ -257,25 +241,7 @@ function RuleDialog({
             </Button>
           </DialogFooter>
         ) : pending ? (
-          <form className="space-y-4" onSubmit={(e) => void verify(e)}>
-            <div className="grid gap-2">
-              <Label htmlFor="modulos-codigo">Código da aplicação de autenticação</Label>
-              <Input
-                id="modulos-codigo"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                autoFocus
-              />
-            </div>
-            <DialogFooter>
-              <Button type="submit" disabled={busy || code.length !== 6}>
-                Confirmar
-              </Button>
-            </DialogFooter>
-          </form>
+          <CodeForm busy={busy} onVerified={() => void send(pending.rule, pending.com)} />
         ) : (
           <form className="space-y-4" onSubmit={submit}>
             <fieldset className="space-y-2">
