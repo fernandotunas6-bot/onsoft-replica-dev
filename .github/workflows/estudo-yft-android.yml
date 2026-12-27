@@ -18,8 +18,8 @@ name: Estudo — YFT (APK Android)
 #   ANDROID_KEYSTORE_PASSWORD  a palavra-passe da chave (PKCS12: a mesma no ficheiro e na chave)
 #
 # Com «assinar» não constrói nada: assina a app do repositório SIGA-Plus, que é privado e ainda não tem a
-# chave. Os dois APK esperam numa release em rascunho («android-por-assinar»); as somas SHA-256 dizem que
-# são mesmo os que lá se construíram. O passo a passo está em app/mobile/docs/PUBLICAR_ANDROID.md do SIGA-Plus.
+# chave. O que se assina está dito em .github/android-por-assinar.json: a versão e, de cada APK, o objecto do
+# Git onde espera e a soma SHA-256 com que saiu de lá. O código de lá não passa por aqui, só a app pronta.
 on:
   # Nos PRs que mexem na app Android: só constrói (versão 0.0.0), nunca publica.
   pull_request:
@@ -38,15 +38,9 @@ on:
         type: boolean
         default: false
       assinar:
-        description: "Só assinar a app do SIGA-Plus que está no rascunho «android-por-assinar»"
+        description: "Assinar a app do SIGA-Plus (em vez de construir a do YFT)"
         type: boolean
         default: false
-      soma_arm64:
-        description: "Com «assinar»: SHA-256 do APK de 64 bits por assinar"
-        default: ""
-      soma_armv7:
-        description: "Com «assinar»: SHA-256 do APK de 32 bits por assinar"
-        default: ""
 permissions:
   contents: write
 concurrency:
@@ -223,8 +217,6 @@ jobs:
       ANDROID_SIGNING_SHA256: B3:40:33:FF:64:86:DC:0C:A0:44:9E:8D:15:CE:71:1F:08:A0:0E:34:D8:50:8C:0C:8E:54:D9:96:30:02:EF:57
       PACOTE: ao.onsoft.sigaplus
       VERSAO: ${{ inputs.versao }}
-      SOMA_ARM64: ${{ inputs.soma_arm64 }}
-      SOMA_ARMV7: ${{ inputs.soma_armv7 }}
       REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -235,14 +227,14 @@ jobs:
         run: |
           [[ "$VERSAO" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Versão inválida (use X.Y.Z)"; exit 1; }
           mkdir -p entrada publicada dist
-          gh api "repos/$REPO/releases?per_page=100" --jq '.[] | select(.draft and .tag_name == "android-por-assinar") | .assets[] | [.id, .name] | @tsv' > lista.tsv
+          lista=.github/android-por-assinar.json
+          [ "$(jq -r .versao "$lista")" = "$VERSAO" ] || { echo "::error::Está por assinar a versão $(jq -r .versao "$lista"), e pediu-se a $VERSAO."; exit 1; }
           for abi in arm64 armv7; do
-            nome="SIGA-Plus-Android-$abi.apk"
-            id=$(awk -F'\t' -v n="$nome" '$2 == n { print $1 }' lista.tsv)
-            [[ "$id" =~ ^[0-9]+$ ]] || { echo "::error::Falta $nome no rascunho «android-por-assinar»."; exit 1; }
-            gh api "repos/$REPO/releases/assets/$id" -H 'Accept: application/octet-stream' > "entrada/$nome"
+            objecto=$(jq -r ".$abi.objecto" "$lista"); soma=$(jq -r ".$abi.sha256" "$lista")
+            [[ "$objecto" =~ ^[0-9a-f]{40}$ && "$soma" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Falta o APK $abi em $lista."; exit 1; }
+            gh api "repos/$REPO/git/blobs/$objecto" -H 'Accept: application/vnd.github.raw+json' > "entrada/SIGA-Plus-Android-$abi.apk"
+            echo "$soma  SIGA-Plus-Android-$abi.apk" >> entrada/somas.txt
           done
-          printf '%s  %s\n' "$SOMA_ARM64" SIGA-Plus-Android-arm64.apk "$SOMA_ARMV7" SIGA-Plus-Android-armv7.apk > entrada/somas.txt
           (cd entrada && sha256sum --check --strict somas.txt)
           gh release download android --repo "$REPO" --dir publicada --pattern 'SIGA-Plus-Android-*.apk'
 
