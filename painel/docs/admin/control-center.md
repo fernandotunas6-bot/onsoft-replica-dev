@@ -17,6 +17,7 @@ Login: [Control Center SaaS](https://admin.portal-siga.com/sign-in) → redirecc
 | Rota | Função |
 | --- | --- |
 | `/tenants` | Escolas clientes, estado, métricas, sync utilização, «Gerir» plano/trial |
+| `/siga-plus` | Aplicação SIGA Plus: se está no ar e em que versão, que escolas gravam nela, limite de alunos, e que módulos cada uma pode ter |
 | `/subscriptions` | Histórico `subscriptions` (plano, período, MRR) |
 | `/domains` | Subdomínios `*.portal-siga.com` + domínios custom |
 | `/platform-admins` | Conceder/revogar operadores da plataforma |
@@ -26,6 +27,23 @@ Login: [Control Center SaaS](https://admin.portal-siga.com/sign-in) → redirecc
 
 Nova escola: abrir o [portal WEB `/start`](https://www.portal-siga.com/start) — o
 wizard chama `POST /api/saas/signup` no SIGA.
+
+## Aplicação SIGA Plus
+
+[escola.portal-siga.com](https://escola.portal-siga.com) é **um só endereço para todas as escolas**, por isso não
+aparece na lista de escolas: gere-se em `/siga-plus`. O que se decide sobre uma escola vale também lá:
+
+- **Suspender, atraso ou fim do trial:** a escola consulta e não grava; um aviso no topo diz porquê.
+- **Reactivar, prolongar o trial ou registar um pagamento:** volta a gravar, no máximo 5 minutos depois.
+- **Limite de alunos e de espaço:** a aplicação recusa o que passar do plano.
+- **Módulos:** a regra de cada um para todas as escolas, ou só para uma (também no separador «Módulos» da página dela).
+  Pode ser *Permitido* (a escola liga e desliga), *Sempre ligado*, *Só consulta* ou *Não permitido*, com um prazo e uma
+  nota que a escola lê. Aparecem aqui os módulos que as escolas pedem. A regra está no servidor da aplicação
+  (`/api/plataforma/modulos`), que o ADMIN chama com a sessão da pessoa; mudar pede o código se a última confirmação já
+  tiver uns minutos.
+
+«Abrir» leva à aplicação já nessa escola, mas só entra quem lá tem conta: ser administrador da plataforma não
+dá acesso aos dados das escolas.
 
 ## APIs consumidas (SIGA :3006)
 

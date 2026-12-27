@@ -45,6 +45,8 @@ export const RESERVED_SUBDOMAINS: ReadonlySet<string> = new Set([
   "payflow",
   "pagamentos",
   "payments",
+  // A aplicação SIGA Plus das escolas (repositório SIGA-Plus, Worker `siga-plus`).
+  "escola",
 ]);
 
 /**
@@ -57,6 +59,7 @@ export const ECOSYSTEM_PLATFORM_SUBDOMAINS = {
   admin: "admin",
   docs: "docs",
   payflow: "payflow",
+  plus: "escola",
 } as const;
 
 export type EcosystemPlatformApp = keyof typeof ECOSYSTEM_PLATFORM_SUBDOMAINS;

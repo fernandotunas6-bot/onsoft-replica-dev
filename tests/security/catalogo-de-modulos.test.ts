@@ -53,6 +53,17 @@ describe("catálogo de módulos", () => {
     expect(codigosDaMigracao().sort()).toEqual(MODULE_CATALOG.map((mod) => mod.id).sort());
   });
 
+  // A aplicação SIGA Plus guarda aqui o que cada escola liga e a regra da plataforma.
+  it("nenhuma migração do catálogo apaga as escolhas das escolas", () => {
+    for (const caminho of [MIGRACAO, ...MIGRACOES_POSTERIORES]) {
+      const sql = readFileSync(caminho, "utf8").replace(/^\s*--.*$/gm, "");
+      for (const [apagar] of sql.matchAll(/delete from[^;]*;/gi))
+        expect(apagar).toMatch(/where (module_)?code in/);
+      expect(sql).toMatch(/on conflict \(code\) do update/);
+      expect(sql).toContain("module_catalog.manifest -> 'plataforma'");
+    }
+  });
+
   it("não há códigos repetidos", () => {
     const codigos = codigosDaMigracao();
     expect(new Set(codigos).size).toBe(codigos.length);

@@ -6,6 +6,7 @@ export const PLATFORM_ROUTE_PREFIXES = [
   "/dashboard",
   "/dashboard-2",
   "/tenants",
+  "/siga-plus",
   "/subscriptions",
   "/signups",
   "/site",

@@ -8,6 +8,8 @@
  *   docs.{{DOMAIN}}     → Pages siga-docs
  *   app.{{DOMAIN}}      → Worker SIGA
  *   payflow.{{DOMAIN}}  → Worker siga-plus-payflow
+ *   escola.{{DOMAIN}}   → Worker siga-plus (aplicação SIGA Plus; o Custom Domain é do
+ *                         repositório SIGA-Plus, aqui só se protege do wildcard)
  *
  * O wildcard `*.{{DOMAIN}}/*` (escolas → SIGA) engole www/admin/docs.
  * Por isso criamos rotas mais específicas com `script: null` nesses hosts
@@ -286,6 +288,7 @@ results.push(await ensureWorkerDomain(sigaWorker, `app.${PLATFORM}`));
 results.push(await ensureWorkerDomain("siga-plus-payflow", `payflow.${PLATFORM}`));
 results.push(await ensureWorkerRoute(`payflow.${PLATFORM}/*`, "siga-plus-payflow"));
 results.push(await ensureWorkerRoute(`app.${PLATFORM}/*`, sigaWorker));
+results.push(await ensureWorkerRoute(`escola.${PLATFORM}/*`, "siga-plus"));
 
 const routes = await cf("GET", `/zones/${ZONE}/workers/routes`);
 if (routes.success) {
@@ -310,6 +313,7 @@ Verificar:
   https://docs.${PLATFORM}
   https://app.${PLATFORM}
   https://payflow.${PLATFORM}/api/v1/health
+  https://escola.${PLATFORM}/api/saude
 `);
 
 const failed = results.filter((x) => !x).length;

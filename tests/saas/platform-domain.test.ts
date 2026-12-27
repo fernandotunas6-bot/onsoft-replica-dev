@@ -40,6 +40,7 @@ describe("platform-domain module", () => {
       expect(ECOSYSTEM_PLATFORM_SUBDOMAINS.payflow).toBe("payflow");
       expect(ECOSYSTEM_PLATFORM_SUBDOMAINS.admin).toBe("admin");
       expect(ECOSYSTEM_PLATFORM_SUBDOMAINS.siga).toBe("app");
+      expect(ECOSYSTEM_PLATFORM_SUBDOMAINS.plus).toBe("escola");
     });
 
     it("constroi host e origin a partir de PLATFORM_DOMAIN", () => {
@@ -73,6 +74,13 @@ describe("platform-domain module", () => {
       expect(isReservedSubdomain("horizonte-sul")).toBe(false);
       expect(isReservedSubdomain("escola-santa-maria")).toBe(false);
       expect(isReservedSubdomain("liceu-nacional")).toBe(false);
+    });
+
+    it("todos os endereços das aplicações estão reservados: nenhuma escola fica com um deles", () => {
+      for (const sub of Object.values(ECOSYSTEM_PLATFORM_SUBDOMAINS)) {
+        expect(isReservedSubdomain(sub), sub).toBe(true);
+        expect(validateTenantSlug(sub).valid, sub).toBe(false);
+      }
     });
 
     it("mantém payflow na lista exportada", () => {

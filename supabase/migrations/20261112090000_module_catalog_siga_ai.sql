@@ -18,7 +18,7 @@ on conflict (code) do update
   set name = excluded.name,
       version = excluded.version,
       is_essential = excluded.is_essential,
-      manifest = excluded.manifest,
+      manifest = excluded.manifest || jsonb_strip_nulls(jsonb_build_object('plataforma', module_catalog.manifest -> 'plataforma')),
       updated_at = now();
 
 commit;
