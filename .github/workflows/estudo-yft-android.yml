@@ -18,8 +18,8 @@ name: Estudo — YFT (APK Android)
 #   ANDROID_KEYSTORE_PASSWORD  a palavra-passe da chave (PKCS12: a mesma no ficheiro e na chave)
 #
 # Com «assinar» não constrói nada: assina a app do repositório SIGA-Plus, que é privado e ainda não tem a
-# chave. O que se assina está dito em .github/android-por-assinar.json: a versão e, de cada APK, o objecto do
-# Git onde espera e a soma SHA-256 com que saiu de lá. O código de lá não passa por aqui, só a app pronta.
+# chave. Os APK por assinar chegam num ramo, na pasta android-por-assinar/, com as somas SHA-256 com que saíram
+# de lá, e essa pasta nunca vai ao main. O código de lá não passa por aqui, só a app pronta.
 on:
   # Nos PRs que mexem na app Android: só constrói (versão 0.0.0), nunca publica.
   pull_request:
@@ -221,21 +221,15 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - name: Buscar os APK por assinar
+      - name: Os APK por assinar e os publicados
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           [[ "$VERSAO" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Versão inválida (use X.Y.Z)"; exit 1; }
+          [ -f android-por-assinar/SHA256SUMS-android.txt ] || { echo "::error::Este ramo não traz a pasta android-por-assinar/ com os APK."; exit 1; }
           mkdir -p entrada publicada dist
-          lista=.github/android-por-assinar.json
-          [ "$(jq -r .versao "$lista")" = "$VERSAO" ] || { echo "::error::Está por assinar a versão $(jq -r .versao "$lista"), e pediu-se a $VERSAO."; exit 1; }
-          for abi in arm64 armv7; do
-            objecto=$(jq -r ".$abi.objecto" "$lista"); soma=$(jq -r ".$abi.sha256" "$lista")
-            [[ "$objecto" =~ ^[0-9a-f]{40}$ && "$soma" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Falta o APK $abi em $lista."; exit 1; }
-            gh api "repos/$REPO/git/blobs/$objecto" -H 'Accept: application/vnd.github.raw+json' > "entrada/SIGA-Plus-Android-$abi.apk"
-            echo "$soma  SIGA-Plus-Android-$abi.apk" >> entrada/somas.txt
-          done
-          (cd entrada && sha256sum --check --strict somas.txt)
+          cp android-por-assinar/SIGA-Plus-Android-arm64.apk android-por-assinar/SIGA-Plus-Android-armv7.apk android-por-assinar/SHA256SUMS-android.txt entrada/
+          (cd entrada && sha256sum --check --strict SHA256SUMS-android.txt)
           gh release download android --repo "$REPO" --dir publicada --pattern 'SIGA-Plus-Android-*.apk'
 
       # O mesmo pacote e um número maior: de outra maneira, o telemóvel não actualizava a app que as pessoas têm.
